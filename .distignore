@@ -4,6 +4,7 @@
 /.wordpress-org
 /node_modules
 /.linktest
+/bin
 package.json
 package-lock.json
 phpcs.xml.dist

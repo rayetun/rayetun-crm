@@ -133,6 +133,42 @@ final class Rayetun_CRM_Rest_Contacts {
 
 		register_rest_route(
 			$this->namespace,
+			'/contacts/similar',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_similar' ),
+				'permission_callback' => array( $this, 'can_view' ),
+				'args'                => array(
+					'website' => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
+					'company' => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
+					'exclude_id' => array( 'type' => 'integer', 'sanitize_callback' => 'absint' ),
+				),
+			)
+		);
+
+		// Merging deletes a contact, so both routes need the manage capability.
+		register_rest_route(
+			$this->namespace,
+			'/contacts/(?P<id>\d+)/merge',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'merge_preview' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+					'args'                => array(
+						'into' => array( 'type' => 'integer', 'required' => true, 'sanitize_callback' => 'absint' ),
+					),
+				),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'merge' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/contacts/(?P<id>\d+)/woo',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
@@ -140,6 +176,56 @@ final class Rayetun_CRM_Rest_Contacts {
 				'permission_callback' => array( $this, 'can_view' ),
 			)
 		);
+	}
+
+	/**
+	 * GET /contacts/similar — contacts with the same website domain or
+	 * company name, for the duplicate warning on contacts without an email.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public function get_similar( WP_REST_Request $request ) {
+		return rest_ensure_response(
+			Rayetun_CRM_Contacts::find_similar( (string) $request['website'], (string) $request['company'], (int) $request['exclude_id'] )
+		);
+	}
+
+	/**
+	 * GET /contacts/{id}/merge?into={other} — what a merge would move.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function merge_preview( WP_REST_Request $request ) {
+		return rest_ensure_response( Rayetun_CRM_Contacts::merge_preview( (int) $request['id'], (int) $request['into'] ) );
+	}
+
+	/**
+	 * POST /contacts/{id}/merge — merges two contacts. Body: { into: int }.
+	 *
+	 * The older of the two is kept; the response is the kept contact.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function merge( WP_REST_Request $request ) {
+		$body = (array) $request->get_json_params();
+		$into = isset( $body['into'] ) ? absint( $body['into'] ) : 0;
+
+		$kept = Rayetun_CRM_Contacts::merge( (int) $request['id'], $into );
+
+		if ( is_wp_error( $kept ) ) {
+			return $kept;
+		}
+
+		return rest_ensure_response( Rayetun_CRM_Contacts::get( $kept ) );
 	}
 
 	/**
@@ -172,9 +258,10 @@ final class Rayetun_CRM_Rest_Contacts {
 	public function export( WP_REST_Request $request ) {
 		$csv = Rayetun_CRM_Contacts::export_csv(
 			array(
-				'search' => (string) $request['search'],
-				'status' => (string) $request['status'],
-				'tag_id' => (int) $request['tag_id'],
+				'search'        => (string) $request['search'],
+				'status'        => (string) $request['status'],
+				'tag_id'        => (int) $request['tag_id'],
+				'missing_email' => (bool) $request['missing_email'],
 			)
 		);
 
@@ -337,6 +424,7 @@ final class Rayetun_CRM_Rest_Contacts {
 			'search'   => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
 			'status'   => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_key' ),
 			'tag_id'   => array( 'type' => 'integer', 'sanitize_callback' => 'absint' ),
+			'missing_email' => array( 'type' => 'boolean', 'default' => false ),
 			'orderby'  => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_key' ),
 			'order'    => array( 'type' => 'string', 'enum' => array( 'asc', 'desc', 'ASC', 'DESC' ) ),
 			'page'     => array( 'type' => 'integer', 'default' => 1, 'sanitize_callback' => 'absint' ),
@@ -358,6 +446,7 @@ final class Rayetun_CRM_Rest_Contacts {
 				'search'   => (string) $request['search'],
 				'status'   => (string) $request['status'],
 				'tag_id'   => (int) $request['tag_id'],
+				'missing_email' => (bool) $request['missing_email'],
 				'orderby'  => (string) $request['orderby'],
 				'order'    => (string) $request['order'],
 				'page'     => max( 1, (int) $request['page'] ),

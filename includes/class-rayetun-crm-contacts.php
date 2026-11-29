@@ -49,9 +49,10 @@ final class Rayetun_CRM_Contacts {
 	 * @param array $args {
 	 *     Optional. Query arguments.
 	 *
-	 *     @type string $search   Full-text term matched against name and email.
-	 *     @type string $status   Restrict to a status.
-	 *     @type int    $tag_id   Restrict to contacts carrying this tag.
+	 *     @type string $search        Term matched against name, email, company, website and LinkedIn.
+	 *     @type string $status        Restrict to a status.
+	 *     @type int    $tag_id        Restrict to contacts carrying this tag.
+	 *     @type bool   $missing_email Only contacts without an email address.
 	 *     @type string $orderby  Column to sort by. Default 'created'.
 	 *     @type string $order    ASC or DESC. Default 'DESC'.
 	 *     @type int    $page     1-based page number. Default 1.
@@ -68,13 +69,14 @@ final class Rayetun_CRM_Contacts {
 		$table    = Rayetun_CRM_DB::table( 'contacts' );
 		$c_tags   = Rayetun_CRM_DB::table( 'contact_tags' );
 		$defaults = array(
-			'search'   => '',
-			'status'   => '',
-			'tag_id'   => 0,
-			'orderby'  => 'created',
-			'order'    => 'DESC',
-			'page'     => 1,
-			'per_page' => 25,
+			'search'        => '',
+			'status'        => '',
+			'tag_id'        => 0,
+			'missing_email' => false,
+			'orderby'       => 'created',
+			'order'         => 'DESC',
+			'page'          => 1,
+			'per_page'      => 25,
 		);
 		$args     = wp_parse_args( $args, $defaults );
 
@@ -82,16 +84,19 @@ final class Rayetun_CRM_Contacts {
 		$params = array();
 
 		if ( '' !== $args['search'] ) {
-			$like     = '%' . $wpdb->esc_like( $args['search'] ) . '%';
-			$where[]  = '( c.first_name LIKE %s OR c.last_name LIKE %s OR c.email LIKE %s )';
-			$params[] = $like;
-			$params[] = $like;
-			$params[] = $like;
+			$like    = '%' . $wpdb->esc_like( $args['search'] ) . '%';
+			$where[] = '( c.first_name LIKE %s OR c.last_name LIKE %s OR c.email LIKE %s OR c.website LIKE %s OR c.linkedin LIKE %s'
+				. ' OR c.company_id IN ( SELECT co.id FROM %i co WHERE co.name LIKE %s ) )';
+			array_push( $params, $like, $like, $like, $like, $like, Rayetun_CRM_DB::table( 'companies' ), $like );
 		}
 
 		if ( in_array( $args['status'], self::statuses(), true ) ) {
 			$where[]  = 'c.status = %s';
 			$params[] = $args['status'];
+		}
+
+		if ( ! empty( $args['missing_email'] ) ) {
+			$where[] = "( c.email IS NULL OR c.email = '' )";
 		}
 
 		$has_tag = $args['tag_id'] > 0;
@@ -165,6 +170,9 @@ final class Rayetun_CRM_Contacts {
 	/**
 	 * Creates a contact. Rejects a duplicate email.
 	 *
+	 * Email is optional (since 1.1.0), but a contact needs at least one of:
+	 * email, company, website or LinkedIn URL.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param array $data Raw, unsanitised input.
@@ -175,13 +183,24 @@ final class Rayetun_CRM_Contacts {
 
 		$fields = self::sanitize( $data );
 
-		if ( '' === $fields['email'] ) {
-			return new WP_Error( 'rayetun_crm_email_required', __( 'A contact email is required.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		$invalid = self::invalid_email_error( $data, $fields['email'] );
+		if ( $invalid ) {
+			return $invalid;
 		}
 
-		if ( self::email_exists( $fields['email'] ) ) {
-			return new WP_Error( 'rayetun_crm_duplicate_email', __( 'A contact with this email already exists.', 'rayetun-crm' ), array( 'status' => 409 ) );
+		if ( ! self::has_identity( $fields ) ) {
+			return self::identity_error();
 		}
+
+		if ( '' !== $fields['email'] ) {
+			$existing = self::id_by_email( $fields['email'] );
+			if ( $existing ) {
+				return self::duplicate_email_error( $existing );
+			}
+		}
+
+		// Store a missing email as NULL: the UNIQUE key allows many NULLs but not many ''.
+		$fields['email'] = '' !== $fields['email'] ? $fields['email'] : null;
 
 		$now                     = current_time( 'mysql' );
 		$fields['created']       = $now;
@@ -239,8 +258,16 @@ final class Rayetun_CRM_Contacts {
 
 		$fields = self::sanitize( $data );
 
-		if ( '' !== $fields['email'] && strtolower( $fields['email'] ) !== strtolower( $current['email'] ) && self::email_exists( $fields['email'] ) ) {
-			return new WP_Error( 'rayetun_crm_duplicate_email', __( 'A contact with this email already exists.', 'rayetun-crm' ), array( 'status' => 409 ) );
+		$invalid = self::invalid_email_error( $data, $fields['email'] );
+		if ( $invalid ) {
+			return $invalid;
+		}
+
+		if ( '' !== $fields['email'] && strtolower( $fields['email'] ) !== strtolower( $current['email'] ) ) {
+			$existing = self::id_by_email( $fields['email'] );
+			if ( $existing && $existing !== $id ) {
+				return self::duplicate_email_error( $existing );
+			}
 		}
 
 		// Only persist keys actually provided in the request.
@@ -249,6 +276,26 @@ final class Rayetun_CRM_Contacts {
 			if ( array_key_exists( $key, $data ) ) {
 				$update[ $key ] = $fields[ $key ];
 			}
+		}
+
+		// The company arrives by name; sanitize() resolved it to company_id.
+		if ( array_key_exists( 'company', $data ) && ! array_key_exists( 'company_id', $data ) ) {
+			$update['company_id'] = $fields['company_id'];
+		}
+
+		// The contact must keep at least one identifier after the change.
+		$after = array(
+			'email'      => array_key_exists( 'email', $update ) ? $update['email'] : $current['email'],
+			'company_id' => array_key_exists( 'company_id', $update ) ? $update['company_id'] : $current['company_id'],
+			'website'    => array_key_exists( 'website', $update ) ? $update['website'] : $current['website'],
+			'linkedin'   => array_key_exists( 'linkedin', $update ) ? $update['linkedin'] : $current['linkedin'],
+		);
+		if ( ! self::has_identity( $after ) ) {
+			return self::identity_error();
+		}
+
+		if ( array_key_exists( 'email', $update ) && '' === $update['email'] ) {
+			$update['email'] = null;
 		}
 
 		$update['updated'] = current_time( 'mysql' );
@@ -280,9 +327,15 @@ final class Rayetun_CRM_Contacts {
 	}
 
 	/**
-	 * Deletes a contact and its tag relationships.
+	 * Deletes a contact and everything stored about them.
+	 *
+	 * Removes the contact's tags, deal links, activities, tasks, email log,
+	 * score events and custom-field values in one transaction. Deals linked to
+	 * the contact are kept: they are business records and may involve other
+	 * contacts. Companies are shared, so they are kept too.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Also removes the contact's related rows (they were left behind before).
 	 *
 	 * @param int $id Contact ID.
 	 * @return true|WP_Error
@@ -290,16 +343,71 @@ final class Rayetun_CRM_Contacts {
 	public static function delete( $id ) {
 		global $wpdb;
 
-		$id = (int) $id;
+		$id      = (int) $id;
+		$contact = self::get( $id );
 
-		if ( ! self::get( $id ) ) {
+		if ( ! $contact ) {
 			return new WP_Error( 'rayetun_crm_not_found', __( 'Contact not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
 		}
 
-		$wpdb->delete( Rayetun_CRM_DB::table( 'contacts' ), array( 'id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->delete( Rayetun_CRM_DB::table( 'contact_tags' ), array( 'contact_id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		$ok = self::delete_related( $id )
+			&& false !== $wpdb->delete( Rayetun_CRM_DB::table( 'contacts' ), array( 'id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		if ( ! $ok ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			return new WP_Error( 'rayetun_crm_delete_failed', __( 'Could not delete the contact. Nothing was changed.', 'rayetun-crm' ), array( 'status' => 500 ) );
+		}
+
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		/**
+		 * Fires after a contact and their related rows are deleted.
+		 *
+		 * Add-ons that store their own per-contact data should remove it here.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param int   $id      Deleted contact ID.
+		 * @param array $contact The contact as it was before deletion.
+		 */
+		do_action( 'rayetun_crm_contact_deleted', $id, $contact );
 
 		return true;
+	}
+
+	/**
+	 * Deletes every row that belongs to a contact, except the contact row.
+	 *
+	 * Runs inside the caller's transaction.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $id Contact ID.
+	 * @return bool False if any delete failed.
+	 */
+	private static function delete_related( $id ) {
+		global $wpdb;
+
+		foreach ( array( 'contact_tags', 'deal_contacts', 'activities', 'tasks', 'email_log', 'score_events' ) as $slug ) {
+			if ( false === $wpdb->delete( Rayetun_CRM_DB::table( $slug ), array( 'contact_id' => $id ), array( '%d' ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				return false;
+			}
+		}
+
+		// custom_field_values has no entity column, so a contact and a deal can
+		// share an entity_id. Only remove values of contact fields.
+		$deleted = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"DELETE v FROM %i v INNER JOIN %i f ON f.id = v.field_id WHERE f.entity = 'contact' AND v.entity_id = %d",
+				Rayetun_CRM_DB::table( 'custom_field_values' ),
+				Rayetun_CRM_DB::table( 'custom_fields' ),
+				$id
+			)
+		);
+
+		return false !== $deleted;
 	}
 
 	/**
@@ -315,7 +423,7 @@ final class Rayetun_CRM_Contacts {
 	public static function export_csv( array $args = array() ) {
 		$defs = Rayetun_CRM_Custom_Fields::definitions( 'contact' );
 
-		$headers = array( 'email', 'first_name', 'last_name', 'phone', 'company', 'website', 'status', 'source', 'lead_score', 'star', 'tags', 'created' );
+		$headers = array( 'email', 'first_name', 'last_name', 'phone', 'company', 'website', 'linkedin', 'status', 'source', 'lead_score', 'star', 'tags', 'created' );
 		foreach ( $defs as $def ) {
 			$headers[] = $def['label'];
 		}
@@ -338,6 +446,7 @@ final class Rayetun_CRM_Contacts {
 					$c['phone'],
 					$c['company'],
 					$c['website'],
+					$c['linkedin'],
 					$c['status'],
 					$c['source'],
 					$c['lead_score'],
@@ -385,9 +494,11 @@ final class Rayetun_CRM_Contacts {
 	 * Imports an array of mapped rows.
 	 *
 	 * Each row is a map of contact field => value (tags as a comma string).
-	 * Duplicate emails are skipped or updated per $duplicate.
+	 * Duplicate emails are skipped or updated per $duplicate. Rows without an
+	 * email are created when they have a company, website or LinkedIn URL.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Email is optional.
 	 *
 	 * @param array  $rows      Mapped rows.
 	 * @param string $duplicate 'skip' or 'update'.
@@ -405,8 +516,9 @@ final class Rayetun_CRM_Contacts {
 				continue;
 			}
 
-			$email = isset( $raw['email'] ) ? sanitize_email( wp_unslash( $raw['email'] ) ) : '';
-			if ( '' === $email ) {
+			$email_raw = isset( $raw['email'] ) ? trim( (string) wp_unslash( $raw['email'] ) ) : '';
+			$email     = sanitize_email( $email_raw );
+			if ( '' !== $email_raw && ! is_email( $email ) ) {
 				$errors++;
 				continue;
 			}
@@ -470,7 +582,339 @@ final class Rayetun_CRM_Contacts {
 	private static function id_by_email( $email ) {
 		global $wpdb;
 
+		if ( '' === (string) $email ) {
+			return 0;
+		}
+
 		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE email = %s', Rayetun_CRM_DB::table( 'contacts' ), $email ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/**
+	 * Normalizes a URL or bare host to a comparable domain.
+	 *
+	 * "https://www.Example.com/about/" and "example.com" both become
+	 * "example.com".
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $url URL or host.
+	 * @return string Lowercase host without "www.", or '' when there is none.
+	 */
+	public static function normalize_domain( $url ) {
+		$url = strtolower( trim( (string) $url ) );
+
+		if ( '' === $url ) {
+			return '';
+		}
+
+		if ( ! preg_match( '#^[a-z][a-z0-9+.-]*://#', $url ) ) {
+			$url = 'http://' . $url;
+		}
+
+		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+
+		return preg_replace( '/^www\./', '', $host );
+	}
+
+	/**
+	 * Finds contacts that may be the same organisation: the same website
+	 * domain, or the same company name (exact, case-insensitive).
+	 *
+	 * Used to warn, not block, when a contact has no email to deduplicate on.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $website    Website URL or host.
+	 * @param string $company    Company name.
+	 * @param int    $exclude_id Contact to leave out (the one being edited).
+	 * @return array[] Formatted contacts, each with a 'match' key ('website' or 'company').
+	 */
+	public static function find_similar( $website, $company, $exclude_id = 0 ) {
+		global $wpdb;
+
+		$table   = Rayetun_CRM_DB::table( 'contacts' );
+		$domain  = self::normalize_domain( $website );
+		$company = trim( (string) $company );
+		$found   = array();
+
+		if ( '' !== $domain ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, website FROM %i WHERE website LIKE %s AND id <> %d LIMIT 50', $table, '%' . $wpdb->esc_like( $domain ) . '%', (int) $exclude_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+			foreach ( (array) $rows as $row ) {
+				if ( self::normalize_domain( $row->website ) === $domain ) {
+					$found[ (int) $row->id ] = 'website';
+				}
+			}
+		}
+
+		if ( '' !== $company ) {
+			// The column collation is case-insensitive, so = matches regardless of case.
+			$ids = $wpdb->get_col( $wpdb->prepare( 'SELECT c.id FROM %i c INNER JOIN %i co ON co.id = c.company_id WHERE co.name = %s AND c.id <> %d LIMIT 10', $table, Rayetun_CRM_DB::table( 'companies' ), $company, (int) $exclude_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+			foreach ( $ids as $cid ) {
+				if ( ! isset( $found[ (int) $cid ] ) ) {
+					$found[ (int) $cid ] = 'company';
+				}
+			}
+		}
+
+		$out = array();
+		foreach ( array_slice( $found, 0, 5, true ) as $cid => $match ) {
+			$contact = self::get( $cid );
+			if ( $contact ) {
+				$contact['match'] = $match;
+				$out[]            = $contact;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Describes what merging two contacts would do, without changing anything.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $id       One contact.
+	 * @param int $other_id The other contact.
+	 * @return array|WP_Error {
+	 *     @type array $keep   The contact that will be kept (the older one).
+	 *     @type array $remove The contact that will be merged in and deleted.
+	 *     @type array $moves  Counts of what moves: activities, tasks, deals, tags, emails.
+	 * }
+	 */
+	public static function merge_preview( $id, $other_id ) {
+		global $wpdb;
+
+		$pair = self::merge_pair( $id, $other_id );
+		if ( is_wp_error( $pair ) ) {
+			return $pair;
+		}
+
+		list( $keep, $remove ) = $pair;
+
+		$count = static function ( $slug ) use ( $wpdb, $remove ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE contact_id = %d', Rayetun_CRM_DB::table( $slug ), $remove['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		};
+
+		// The "created" event is dropped in a merge, so it does not count as moving.
+		$activities = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE contact_id = %d AND type <> 'created'", Rayetun_CRM_DB::table( 'activities' ), $remove['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		return array(
+			'keep'   => $keep,
+			'remove' => $remove,
+			'moves'  => array(
+				'activities' => $activities,
+				'tasks'      => $count( 'tasks' ),
+				'deals'      => count( array_diff( self::deal_ids( $remove['id'] ), self::deal_ids( $keep['id'] ) ) ),
+				'tags'       => count( array_diff( wp_list_pluck( $remove['tags'], 'id' ), wp_list_pluck( $keep['tags'], 'id' ) ) ),
+				'emails'     => $count( 'email_log' ),
+			),
+		);
+	}
+
+	/**
+	 * Merges two contacts into the older one, then deletes the newer one.
+	 *
+	 * Moves activities, tasks, email log and score events; adds the deal links
+	 * and tags the kept contact lacks; and fills the kept contact's empty
+	 * fields and custom fields from the other one. Values the kept contact
+	 * already has are never overwritten, except that the higher lead score
+	 * wins and an unsubscribe on either record is kept. Runs in one
+	 * transaction, so a failure changes nothing.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $id       One contact.
+	 * @param int $other_id The other contact.
+	 * @return int|WP_Error ID of the kept contact, or WP_Error.
+	 */
+	public static function merge( $id, $other_id ) {
+		global $wpdb;
+
+		$pair = self::merge_pair( $id, $other_id );
+		if ( is_wp_error( $pair ) ) {
+			return $pair;
+		}
+
+		list( $keep, $remove ) = $pair;
+
+		$kid    = $keep['id'];
+		$rid    = $remove['id'];
+		$fill   = self::merge_fill( $keep, $remove );
+		$custom = self::merge_custom_values( $kid, $rid );
+
+		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// The merged contact's "created" event would show as a second "Contact
+		// created" on the kept timeline; the "merged" entry replaces it.
+		$ok = false !== $wpdb->delete( Rayetun_CRM_DB::table( 'activities' ), array( 'contact_id' => $rid, 'type' => 'created' ), array( '%d', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		foreach ( array( 'activities', 'tasks', 'email_log', 'score_events' ) as $slug ) {
+			$ok = $ok && false !== $wpdb->update( Rayetun_CRM_DB::table( $slug ), array( 'contact_id' => $kid ), array( 'contact_id' => $rid ), array( '%d' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		foreach ( array_diff( self::deal_ids( $rid ), self::deal_ids( $kid ) ) as $deal_id ) {
+			$ok = $ok && false !== $wpdb->insert( Rayetun_CRM_DB::table( 'deal_contacts' ), array( 'deal_id' => $deal_id, 'contact_id' => $kid ), array( '%d', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		foreach ( array_diff( wp_list_pluck( $remove['tags'], 'id' ), wp_list_pluck( $keep['tags'], 'id' ) ) as $tag_id ) {
+			$ok = $ok && false !== $wpdb->insert( Rayetun_CRM_DB::table( 'contact_tags' ), array( 'contact_id' => $kid, 'tag_id' => $tag_id ), array( '%d', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		if ( $ok && $custom ) {
+			Rayetun_CRM_Custom_Fields::save_values( $kid, $custom );
+		}
+
+		// Delete the merged contact before the kept one takes its email (UNIQUE key).
+		$ok = $ok
+			&& self::delete_related( $rid )
+			&& false !== $wpdb->delete( Rayetun_CRM_DB::table( 'contacts' ), array( 'id' => $rid ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		$ok = $ok && false !== $wpdb->update( Rayetun_CRM_DB::table( 'contacts' ), $fill, array( 'id' => $kid ), self::formats_for( $fill ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		$ok = $ok && Rayetun_CRM_Activities::log(
+			$kid,
+			'merged',
+			array(
+				'from_id'    => $rid,
+				'from_name'  => $remove['full_name'],
+				'from_email' => $remove['email'],
+			)
+		) > 0;
+
+		if ( ! $ok ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			return new WP_Error( 'rayetun_crm_merge_failed', __( 'Could not merge the contacts. Nothing was changed.', 'rayetun-crm' ), array( 'status' => 500 ) );
+		}
+
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		/**
+		 * Fires after two contacts are merged.
+		 *
+		 * Add-ons that store per-contact data should move it from $removed_id
+		 * to $kept_id here.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param int   $kept_id    The contact that was kept.
+		 * @param int   $removed_id The contact that was merged in and deleted.
+		 * @param array $removed    The deleted contact as it was before the merge.
+		 */
+		do_action( 'rayetun_crm_contacts_merged', $kid, $rid, $remove );
+
+		return $kid;
+	}
+
+	/**
+	 * Loads two contacts for a merge and orders them: [ keep, remove ].
+	 *
+	 * The older contact (earlier `created`, then lower ID) is kept.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $id       One contact.
+	 * @param int $other_id The other contact.
+	 * @return array|WP_Error Array of two formatted contacts, or WP_Error.
+	 */
+	private static function merge_pair( $id, $other_id ) {
+		if ( (int) $id === (int) $other_id ) {
+			return new WP_Error( 'rayetun_crm_merge_self', __( 'A contact cannot be merged with itself.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		$a = self::get( $id );
+		$b = self::get( $other_id );
+
+		if ( ! $a || ! $b ) {
+			return new WP_Error( 'rayetun_crm_not_found', __( 'Contact not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
+		}
+
+		$a_is_older = $a['created'] < $b['created'] || ( $a['created'] === $b['created'] && $a['id'] < $b['id'] );
+
+		return $a_is_older ? array( $a, $b ) : array( $b, $a );
+	}
+
+	/**
+	 * Column values the kept contact takes from the merged one.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array $keep   Kept contact.
+	 * @param array $remove Merged contact.
+	 * @return array Column => value map (always includes 'updated').
+	 */
+	private static function merge_fill( array $keep, array $remove ) {
+		$fill = array();
+
+		foreach ( array( 'email', 'first_name', 'last_name', 'phone', 'website', 'linkedin', 'source' ) as $key ) {
+			if ( '' === (string) $keep[ $key ] && '' !== (string) $remove[ $key ] ) {
+				$fill[ $key ] = $remove[ $key ];
+			}
+		}
+
+		if ( ! $keep['company_id'] && $remove['company_id'] ) {
+			$fill['company_id'] = $remove['company_id'];
+		}
+
+		if ( $remove['lead_score'] > $keep['lead_score'] ) {
+			$fill['lead_score'] = $remove['lead_score'];
+		}
+
+		if ( $remove['star'] && ! $keep['star'] ) {
+			$fill['star'] = 1;
+		}
+
+		// An opt-out on either record must survive the merge.
+		if ( 'unsubscribed' === $remove['email_status'] ) {
+			$fill['email_status'] = 'unsubscribed';
+		}
+
+		if ( $remove['last_activity'] > $keep['last_activity'] ) {
+			$fill['last_activity'] = $remove['last_activity'];
+		}
+
+		$fill['updated'] = current_time( 'mysql' );
+
+		return $fill;
+	}
+
+	/**
+	 * Custom-field values the kept contact takes from the merged one: only
+	 * fields that are empty on the kept contact.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $kid Kept contact ID.
+	 * @param int $rid Merged contact ID.
+	 * @return array field_key => value.
+	 */
+	private static function merge_custom_values( $kid, $rid ) {
+		$keep   = Rayetun_CRM_Custom_Fields::get_values( $kid );
+		$remove = Rayetun_CRM_Custom_Fields::get_values( $rid );
+		$fill   = array();
+
+		foreach ( $remove as $key => $value ) {
+			if ( '' !== (string) $value && ( ! isset( $keep[ $key ] ) || '' === (string) $keep[ $key ] ) ) {
+				$fill[ $key ] = $value;
+			}
+		}
+
+		return $fill;
+	}
+
+	/**
+	 * Deal IDs linked to a contact.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $contact_id Contact ID.
+	 * @return int[]
+	 */
+	private static function deal_ids( $contact_id ) {
+		global $wpdb;
+
+		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT deal_id FROM %i WHERE contact_id = %d', Rayetun_CRM_DB::table( 'deal_contacts' ), (int) $contact_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 
 	/**
@@ -541,7 +985,7 @@ final class Rayetun_CRM_Contacts {
 	 * @return string[]
 	 */
 	private static function writable_keys() {
-		return array( 'email', 'first_name', 'last_name', 'phone', 'company_id', 'website', 'status', 'source', 'lead_score', 'star', 'email_status' );
+		return array( 'email', 'first_name', 'last_name', 'phone', 'company_id', 'website', 'linkedin', 'status', 'source', 'lead_score', 'star', 'email_status' );
 	}
 
 	/**
@@ -575,6 +1019,7 @@ final class Rayetun_CRM_Contacts {
 			'phone'      => isset( $data['phone'] ) ? sanitize_text_field( wp_unslash( $data['phone'] ) ) : '',
 			'company_id' => $company_id,
 			'website'    => isset( $data['website'] ) ? esc_url_raw( wp_unslash( $data['website'] ) ) : '',
+			'linkedin'   => isset( $data['linkedin'] ) ? esc_url_raw( wp_unslash( $data['linkedin'] ) ) : '',
 			'status'     => $status,
 			'source'     => isset( $data['source'] ) ? sanitize_text_field( wp_unslash( $data['source'] ) ) : '',
 			'lead_score' => isset( $data['lead_score'] ) ? (int) $data['lead_score'] : 0,
@@ -603,17 +1048,79 @@ final class Rayetun_CRM_Contacts {
 	}
 
 	/**
-	 * Whether a contact already exists with the given email.
+	 * Whether a contact has at least one identifier: email, company, website
+	 * or LinkedIn URL.
 	 *
-	 * @since 1.0.0
+	 * @since 1.1.0
 	 *
-	 * @param string $email Email address.
+	 * @param array $fields Column map with email, company_id, website, linkedin.
 	 * @return bool
 	 */
-	private static function email_exists( $email ) {
-		global $wpdb;
+	private static function has_identity( array $fields ) {
+		return '' !== (string) $fields['email']
+			|| (int) $fields['company_id'] > 0
+			|| '' !== (string) $fields['website']
+			|| '' !== (string) $fields['linkedin'];
+	}
 
-		return (bool) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE email = %s', Rayetun_CRM_DB::table( 'contacts' ), $email ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	/**
+	 * Error for a contact without any identifier.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return WP_Error
+	 */
+	private static function identity_error() {
+		return new WP_Error( 'rayetun_crm_identity_required', __( 'Add at least an email, company, website or LinkedIn URL.', 'rayetun-crm' ), array( 'status' => 400 ) );
+	}
+
+	/**
+	 * Error for an email that belongs to another contact. Carries that
+	 * contact's ID and name so the UI can offer to open or merge it.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $existing_id ID of the contact that has the email.
+	 * @return WP_Error
+	 */
+	private static function duplicate_email_error( $existing_id ) {
+		$existing = self::get( $existing_id );
+
+		return new WP_Error(
+			'rayetun_crm_duplicate_email',
+			sprintf(
+				/* translators: %s: name of the contact that already has the email. */
+				__( 'This email already belongs to %s.', 'rayetun-crm' ),
+				$existing ? $existing['full_name'] : __( 'another contact', 'rayetun-crm' )
+			),
+			array(
+				'status'        => 409,
+				'existing_id'   => (int) $existing_id,
+				'existing_name' => $existing ? $existing['full_name'] : '',
+			)
+		);
+	}
+
+	/**
+	 * Returns an error when an email was typed but is not valid.
+	 *
+	 * sanitize_email() turns an invalid address into '', which would
+	 * otherwise silently save the contact without it.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array  $data  Raw input.
+	 * @param string $clean Sanitised email.
+	 * @return WP_Error|null
+	 */
+	private static function invalid_email_error( array $data, $clean ) {
+		$raw = isset( $data['email'] ) ? trim( (string) wp_unslash( $data['email'] ) ) : '';
+
+		if ( '' !== $raw && ! is_email( $clean ) ) {
+			return new WP_Error( 'rayetun_crm_invalid_email', __( 'That email address is not valid.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		return null;
 	}
 
 	/**
@@ -763,6 +1270,31 @@ final class Rayetun_CRM_Contacts {
 	}
 
 	/**
+	 * The name shown for a contact: their name, else the first of email,
+	 * company, website domain or LinkedIn URL that is set.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param object $row      Raw contact row.
+	 * @param string $email    Email ('' when none).
+	 * @param string $company  Company name.
+	 * @param string $linkedin LinkedIn URL.
+	 * @return string
+	 */
+	private static function display_name( $row, $email, $company, $linkedin ) {
+		$name = trim( $row->first_name . ' ' . $row->last_name );
+
+		foreach ( array( $name, $email, $company, self::normalize_domain( $row->website ), $linkedin ) as $candidate ) {
+			if ( '' !== $candidate ) {
+				return $candidate;
+			}
+		}
+
+		/* translators: %d: contact ID. */
+		return sprintf( __( 'Contact #%d', 'rayetun-crm' ), (int) $row->id );
+	}
+
+	/**
 	 * Shapes a raw DB row into the REST representation.
 	 *
 	 * @since 1.0.0
@@ -771,18 +1303,21 @@ final class Rayetun_CRM_Contacts {
 	 * @return array
 	 */
 	private static function format( $row ) {
-		$name = trim( $row->first_name . ' ' . $row->last_name );
+		$company  = self::company_name( (int) $row->company_id );
+		$email    = (string) $row->email;
+		$linkedin = isset( $row->linkedin ) ? (string) $row->linkedin : '';
 
 		return array(
 			'id'            => (int) $row->id,
-			'email'         => $row->email,
+			'email'         => $email,
 			'first_name'    => $row->first_name,
 			'last_name'     => $row->last_name,
-			'full_name'     => '' !== $name ? $name : $row->email,
+			'full_name'     => self::display_name( $row, $email, $company, $linkedin ),
 			'phone'         => $row->phone,
 			'company_id'    => (int) $row->company_id,
-			'company'       => self::company_name( (int) $row->company_id ),
+			'company'       => $company,
 			'website'       => $row->website,
+			'linkedin'      => $linkedin,
 			'status'        => $row->status,
 			'source'        => $row->source,
 			'lead_score'    => (int) $row->lead_score,

@@ -23,7 +23,7 @@ final class Rayetun_CRM_DB {
 	 *
 	 * @var string
 	 */
-	const DB_VERSION = '1.1.0';
+	const DB_VERSION = '1.2.0';
 
 	/**
 	 * Unprefixed table slugs.
@@ -82,7 +82,37 @@ final class Rayetun_CRM_DB {
 			dbDelta( $sql );
 		}
 
+		self::migrate();
+
 		update_option( 'rayetun_crm_db_version', self::DB_VERSION );
+	}
+
+	/**
+	 * Applies changes dbDelta cannot make on its own.
+	 *
+	 * dbDelta compares column types only, so it never turns an existing
+	 * `NOT NULL` column into a nullable one. Each step checks the live table
+	 * state rather than the stored version, so it is safe to run on every
+	 * create_tables() call (activation, re-activation and upgrades alike).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	private static function migrate() {
+		global $wpdb;
+
+		$contacts = self::table( 'contacts' );
+
+		// Schema 1.2.0: email becomes optional. Many NULLs may share a UNIQUE
+		// column, but many empty strings may not, so empty emails become NULL.
+		$column = $wpdb->get_row( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $contacts, 'email' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		if ( $column && 'NO' === $column->Null ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- MySQL column name.
+			$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY email varchar(191) NULL DEFAULT NULL', $contacts ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+		}
+
+		$wpdb->query( $wpdb->prepare( "UPDATE %i SET email = NULL WHERE email = ''", $contacts ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 
 	/**
@@ -121,12 +151,13 @@ final class Rayetun_CRM_DB {
 
 		$statements[] = "CREATE TABLE {$p}contacts (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-			email varchar(191) NOT NULL DEFAULT '',
+			email varchar(191) NULL DEFAULT NULL,
 			first_name varchar(191) NOT NULL DEFAULT '',
 			last_name varchar(191) NOT NULL DEFAULT '',
 			phone varchar(64) NOT NULL DEFAULT '',
 			company_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			website varchar(191) NOT NULL DEFAULT '',
+			linkedin varchar(191) NOT NULL DEFAULT '',
 			status varchar(20) NOT NULL DEFAULT 'lead',
 			source varchar(191) NOT NULL DEFAULT '',
 			lead_score int(11) NOT NULL DEFAULT 0,

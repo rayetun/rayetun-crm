@@ -2,7 +2,7 @@
  * Slide-over panel for viewing, creating and editing a contact, with a details
  * form and an activity timeline (notes + system events).
  */
-import { useState, useEffect } from '@wordpress/element';
+import { useState, useEffect, useRef } from '@wordpress/element';
 import { __, sprintf, _n } from '@wordpress/i18n';
 import { request, fetchCollection } from '../lib/api';
 import useDialog from '../lib/use-dialog';
@@ -40,6 +40,7 @@ const BLANK = {
 	phone: '',
 	company: '',
 	website: '',
+	linkedin: '',
 	status: 'lead',
 	source: '',
 	star: false,
@@ -59,6 +60,7 @@ function toForm( contact ) {
 		phone: contact.phone || '',
 		company: contact.company || '',
 		website: contact.website || '',
+		linkedin: contact.linkedin || '',
 		status: contact.status || 'lead',
 		source: contact.source || '',
 		star: !! contact.star,
@@ -146,6 +148,13 @@ function activityText( a ) {
 		);
 		return a.data.status === 'failed' ? `${ base } (${ __( 'failed', 'rayetun-crm' ) })` : base;
 	}
+	if ( a.type === 'merged' ) {
+		return sprintf(
+			/* translators: %s: name of the contact that was merged into this one. */
+			__( 'Merged from %s', 'rayetun-crm' ),
+			a.data.from_name || a.data.from_email || `#${ a.data.from_id }`
+		);
+	}
 	if ( a.type === 'order' ) {
 		return sprintf(
 			/* translators: 1: order number, 2: currency symbol, 3: total. */
@@ -158,13 +167,44 @@ function activityText( a ) {
 	return a.type;
 }
 
-export default function ContactPanel( { contact, canEdit, canManage = false, canEmail = true, fields = [], onClose, onSaved, onDeleted } ) {
+/**
+ * Lists what a merge moves, e.g. "3 activities, 1 task, 2 deals".
+ *
+ * @param {Object} moves Counts from the merge preview.
+ * @return {string} Comma-separated summary, or '' when nothing moves.
+ */
+function movesSummary( moves ) {
+	const parts = [];
+	const add = ( n, text ) => n > 0 && parts.push( sprintf( text, n ) );
+	/* translators: %d: number of activities. */
+	add( moves.activities, _n( '%d activity', '%d activities', moves.activities, 'rayetun-crm' ) );
+	/* translators: %d: number of tasks. */
+	add( moves.tasks, _n( '%d task', '%d tasks', moves.tasks, 'rayetun-crm' ) );
+	/* translators: %d: number of deals. */
+	add( moves.deals, _n( '%d deal', '%d deals', moves.deals, 'rayetun-crm' ) );
+	/* translators: %d: number of tags. */
+	add( moves.tags, _n( '%d tag', '%d tags', moves.tags, 'rayetun-crm' ) );
+	/* translators: %d: number of logged emails. */
+	add( moves.emails, _n( '%d email', '%d emails', moves.emails, 'rayetun-crm' ) );
+	return parts.join( ', ' );
+}
+
+export default function ContactPanel( { contact, canEdit, canManage = false, canEmail = true, fields = [], onClose, onSaved, onDeleted, onOpenContact } ) {
 	const isNew = ! contact || ! contact.id;
 	const dialogRef = useDialog( onClose );
 	const [ tab, setTab ] = useState( 'details' );
 	const [ form, setForm ] = useState( toForm( contact ) );
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( null );
+
+	// Possible duplicates by website/company, looked up while there is no email.
+	const [ similar, setSimilar ] = useState( [] );
+	// Email conflict on a new contact: the contact that already has the email.
+	const [ duplicateOf, setDuplicateOf ] = useState( null );
+	// Email conflict on a saved contact: the merge preview to confirm.
+	const [ mergeOffer, setMergeOffer ] = useState( null );
+	const [ merging, setMerging ] = useState( false );
+	const mergeCancelRef = useRef( null );
 
 	const [ activities, setActivities ] = useState( [] );
 	const [ loadingActivity, setLoadingActivity ] = useState( false );
@@ -183,6 +223,8 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 	useEffect( () => {
 		setForm( toForm( contact ) );
 		setError( null );
+		setDuplicateOf( null );
+		setMergeOffer( null );
 		setTab( 'details' );
 		setWoo( null );
 		setSubStatus( contact && contact.email_status ? contact.email_status : 'subscribed' );
@@ -190,6 +232,33 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 			request( `contacts/${ contact.id }/woo`, 'GET' ).then( setWoo ).catch( () => setWoo( null ) );
 		}
 	}, [ contact ] );
+
+	// Warn (never block) about a possible duplicate when the contact has no
+	// email to deduplicate on: same website domain or same company name.
+	useEffect( () => {
+		if ( form.email.trim() || ( ! form.website.trim() && ! form.company.trim() ) ) {
+			setSimilar( [] );
+			return undefined;
+		}
+		const t = setTimeout( () => {
+			fetchCollection( 'contacts/similar', {
+				website: form.website.trim(),
+				company: form.company.trim(),
+				exclude_id: isNew ? 0 : contact.id,
+			} )
+				.then( ( res ) => setSimilar( Array.isArray( res.items ) ? res.items : [] ) )
+				.catch( () => setSimilar( [] ) );
+		}, 500 );
+		return () => clearTimeout( t );
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ form.email, form.website, form.company ] );
+
+	// Move focus into the merge prompt when it appears (Cancel is the safe default).
+	useEffect( () => {
+		if ( mergeOffer && mergeCancelRef.current ) {
+			mergeCancelRef.current.focus();
+		}
+	}, [ mergeOffer ] );
 
 	const loadActivities = () => {
 		if ( isNew ) {
@@ -272,19 +341,51 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 	const setCustom = ( key, value ) =>
 		setForm( ( prev ) => ( { ...prev, custom: { ...prev.custom, [ key ]: value } } ) );
 
+	const buildBody = () => ( {
+		...form,
+		email_status: subStatus,
+		tags: ( '' + ( Array.isArray( form.tags ) ? form.tags.join( ',' ) : form.tags ) )
+			.split( ',' )
+			.map( ( t ) => t.trim() )
+			.filter( Boolean ),
+		custom: form.custom,
+	} );
+
+	// The email belongs to another contact: offer to merge (saved contact) or
+	// to open the existing one (new contact).
+	const handleDuplicate = async ( err ) => {
+		const existingId = err.data && err.data.existing_id;
+		if ( ! existingId ) {
+			return false;
+		}
+
+		if ( isNew ) {
+			setDuplicateOf( { id: existingId, name: err.data.existing_name } );
+			setError( err.message );
+			return true;
+		}
+
+		if ( ! canManage ) {
+			setError( `${ err.message } ${ __( 'Ask an administrator to merge these contacts.', 'rayetun-crm' ) }` );
+			return true;
+		}
+
+		try {
+			const preview = await request( `contacts/${ contact.id }/merge?into=${ existingId }`, 'GET' );
+			setMergeOffer( { ...preview, ownerName: err.data.existing_name } );
+		} catch ( previewErr ) {
+			setError( previewErr.message || err.message );
+		}
+		return true;
+	};
+
 	const save = async () => {
 		setSaving( true );
 		setError( null );
+		setDuplicateOf( null );
+		setMergeOffer( null );
 
-		const body = {
-			...form,
-			email_status: subStatus,
-			tags: ( '' + ( Array.isArray( form.tags ) ? form.tags.join( ',' ) : form.tags ) )
-				.split( ',' )
-				.map( ( t ) => t.trim() )
-				.filter( Boolean ),
-			custom: form.custom,
-		};
+		const body = buildBody();
 
 		try {
 			const saved = isNew
@@ -292,9 +393,41 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 				: await request( `contacts/${ contact.id }`, 'PUT', body );
 			onSaved( saved );
 		} catch ( err ) {
-			setError( err.message || __( 'Could not save the contact.', 'rayetun-crm' ) );
+			if ( ! ( err.code === 'rayetun_crm_duplicate_email' && ( await handleDuplicate( err ) ) ) ) {
+				setError( err.message || __( 'Could not save the contact.', 'rayetun-crm' ) );
+			}
 		} finally {
 			setSaving( false );
+		}
+	};
+
+	// Save this contact's other edits (not the conflicting email), then merge.
+	// The server keeps the older contact and fills its empty fields, so the
+	// kept contact ends up with the email either way.
+	const confirmMerge = async () => {
+		setMerging( true );
+		setError( null );
+		try {
+			const { email, ...rest } = buildBody(); // eslint-disable-line no-unused-vars
+			await request( `contacts/${ contact.id }`, 'PUT', rest );
+			const kept = await request( `contacts/${ contact.id }/merge`, 'POST', { into: mergeOffer.remove.id === contact.id ? mergeOffer.keep.id : mergeOffer.remove.id } );
+			setMergeOffer( null );
+			onSaved( kept );
+		} catch ( err ) {
+			setError( err.message || __( 'Could not merge the contacts.', 'rayetun-crm' ) );
+		} finally {
+			setMerging( false );
+		}
+	};
+
+	const openContact = async ( id ) => {
+		if ( ! onOpenContact ) {
+			return;
+		}
+		try {
+			onOpenContact( await request( `contacts/${ id }`, 'GET' ) );
+		} catch ( err ) {
+			setError( err.message || __( 'Could not open that contact.', 'rayetun-crm' ) );
 		}
 	};
 
@@ -341,7 +474,7 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 							? __( 'New contact', 'rayetun-crm' )
 							: form.first_name || form.last_name
 								? `${ form.first_name } ${ form.last_name }`.trim()
-								: __( 'Edit contact', 'rayetun-crm' ) }
+								: contact.full_name || __( 'Edit contact', 'rayetun-crm' ) }
 					</h2>
 					<button className="rtcrm-iconbtn" onClick={ onClose } aria-label={ __( 'Close', 'rayetun-crm' ) }>
 						×
@@ -366,7 +499,60 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 				) }
 
 				<div className="rtcrm-slideover__body">
-					{ error && <div className="rtcrm-inline-error" role="alert">{ error }</div> }
+					{ error && (
+						<div className="rtcrm-inline-error" role="alert">
+							{ error }
+							{ duplicateOf && onOpenContact && (
+								<>
+									{ ' ' }
+									<button type="button" className="rtcrm-linkbtn" onClick={ () => openContact( duplicateOf.id ) }>
+										{ sprintf(
+											/* translators: %s: contact name. */
+											__( 'Open %s', 'rayetun-crm' ),
+											duplicateOf.name
+										) }
+									</button>
+								</>
+							) }
+						</div>
+					) }
+
+					{ mergeOffer && (
+						<div className="rtcrm-notice rtcrm-notice--merge" role="group" aria-labelledby="rtcrm-merge-title">
+							<strong id="rtcrm-merge-title">
+								{ sprintf(
+									/* translators: %s: name of the contact that already has the email. */
+									__( 'This email already belongs to %s. Merge the two contacts?', 'rayetun-crm' ),
+									mergeOffer.ownerName || mergeOffer.keep.full_name
+								) }
+							</strong>
+							<p>
+								{ sprintf(
+									/* translators: 1: contact that is kept, 2: contact that is deleted. */
+									__( '%1$s will be kept and %2$s will be deleted.', 'rayetun-crm' ),
+									mergeOffer.keep.full_name,
+									mergeOffer.remove.full_name
+								) }
+								{ movesSummary( mergeOffer.moves ) && ' ' + sprintf(
+									/* translators: 1: what moves, e.g. "3 activities, 1 task", 2: contact name. */
+									__( 'Moves %1$s to %2$s.', 'rayetun-crm' ),
+									movesSummary( mergeOffer.moves ),
+									mergeOffer.keep.full_name
+								) }
+							</p>
+							<p className="rtcrm-sub">
+								{ __( 'Empty fields on the kept contact are filled in from the other one. This cannot be undone.', 'rayetun-crm' ) }
+							</p>
+							<div className="rtcrm-notice__actions">
+								<button ref={ mergeCancelRef } type="button" className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setMergeOffer( null ) } disabled={ merging }>
+									{ __( 'Cancel', 'rayetun-crm' ) }
+								</button>
+								<button type="button" className="rtcrm-btn rtcrm-btn--primary" onClick={ confirmMerge } disabled={ merging }>
+									{ merging ? __( 'Merging…', 'rayetun-crm' ) : __( 'Merge contacts', 'rayetun-crm' ) }
+								</button>
+							</div>
+						</div>
+					) }
 
 					{ tab === 'details' && (
 						<>
@@ -454,9 +640,12 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 							</div>
 
 							<label className="rtcrm-field">
-								<span>{ __( 'Email', 'rayetun-crm' ) } *</span>
-								<input type="email" value={ form.email } onChange={ set( 'email' ) } />
+								<span>{ __( 'Email', 'rayetun-crm' ) }</span>
+								<input type="email" value={ form.email } onChange={ set( 'email' ) } aria-describedby="rtcrm-identity-hint" />
 							</label>
+							<span id="rtcrm-identity-hint" className="rtcrm-field-hint">
+								{ __( 'Optional. A contact needs at least an email, company, website or LinkedIn URL.', 'rayetun-crm' ) }
+							</span>
 
 							<div className="rtcrm-field-row">
 								<label className="rtcrm-field">
@@ -469,10 +658,43 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 								</label>
 							</div>
 
-							<label className="rtcrm-field">
-								<span>{ __( 'Website', 'rayetun-crm' ) }</span>
-								<input type="url" value={ form.website } onChange={ set( 'website' ) } />
-							</label>
+							<div className="rtcrm-field-row">
+								<label className="rtcrm-field">
+									<span>{ __( 'Website', 'rayetun-crm' ) }</span>
+									<input type="url" value={ form.website } onChange={ set( 'website' ) } />
+								</label>
+								<label className="rtcrm-field">
+									<span>{ __( 'LinkedIn URL', 'rayetun-crm' ) }</span>
+									<input type="url" value={ form.linkedin } onChange={ set( 'linkedin' ) } />
+								</label>
+							</div>
+
+							{ similar.length > 0 && (
+								<div className="rtcrm-notice" role="status">
+									<strong>{ __( 'Possible duplicate', 'rayetun-crm' ) }</strong>
+									<ul>
+										{ similar.map( ( s ) => (
+											<li key={ s.id }>
+												<span>
+													{ sprintf(
+														s.match === 'website'
+															/* translators: %s: contact name. */
+															? __( 'Same website as %s', 'rayetun-crm' )
+															/* translators: %s: contact name. */
+															: __( 'Same company as %s', 'rayetun-crm' ),
+														s.full_name
+													) }
+												</span>
+												{ onOpenContact && (
+													<button type="button" className="rtcrm-linkbtn" onClick={ () => onOpenContact( s ) }>
+														{ __( 'Open it', 'rayetun-crm' ) }
+													</button>
+												) }
+											</li>
+										) ) }
+									</ul>
+								</div>
+							) }
 
 							<div className="rtcrm-field-row">
 								<label className="rtcrm-field">
@@ -552,7 +774,15 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 						<div className="rtcrm-activity">
 							{ canEdit && canEmail && (
 								<div className="rtcrm-emailbox">
-									{ ! compose ? (
+									{ ! contact.email ? (
+										<>
+											<button className="rtcrm-btn rtcrm-btn--ghost" disabled aria-describedby="rtcrm-noemail-hint">
+												{ __( '✉ Send email', 'rayetun-crm' ) }
+											</button>
+											{ ' ' }
+											<span id="rtcrm-noemail-hint" className="rtcrm-sub">{ __( 'Add an email first.', 'rayetun-crm' ) }</span>
+										</>
+									) : ! compose ? (
 										<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setCompose( true ) }>
 											{ __( '✉ Send email', 'rayetun-crm' ) }
 										</button>

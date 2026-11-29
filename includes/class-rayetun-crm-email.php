@@ -201,7 +201,15 @@ final class Rayetun_CRM_Email {
 	 */
 	public static function send( $contact_id, $subject, $body ) {
 		$contact = Rayetun_CRM_Contacts::get( (int) $contact_id );
-		if ( ! $contact || ! is_email( $contact['email'] ) ) {
+		if ( ! $contact ) {
+			return new WP_Error( 'rayetun_crm_not_found', __( 'Contact not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
+		}
+
+		if ( '' === $contact['email'] ) {
+			return new WP_Error( 'rayetun_crm_no_email', __( 'This contact has no email address yet. Add an email first.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! is_email( $contact['email'] ) ) {
 			return new WP_Error( 'rayetun_crm_no_recipient', __( 'This contact has no valid email.', 'rayetun-crm' ), array( 'status' => 400 ) );
 		}
 

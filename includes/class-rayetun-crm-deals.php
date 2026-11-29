@@ -301,9 +301,16 @@ final class Rayetun_CRM_Deals {
 	}
 
 	/**
-	 * Deletes a deal and its contact links.
+	 * Deletes a deal and the rows that belong to it.
+	 *
+	 * Removes the deal's contact links, file records (not the media library
+	 * attachments) and deal custom-field values. Tasks and activities that
+	 * belong only to the deal are deleted; ones that are also linked to a
+	 * contact stay on that contact's timeline, unlinked from the deal.
+	 * Runs in one transaction.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Also removes or unlinks the deal's related rows.
 	 *
 	 * @param int $id Deal ID.
 	 * @return true|WP_Error
@@ -311,13 +318,55 @@ final class Rayetun_CRM_Deals {
 	public static function delete( $id ) {
 		global $wpdb;
 
-		$id = (int) $id;
-		if ( ! self::get( $id ) ) {
+		$id   = (int) $id;
+		$deal = self::get( $id );
+		if ( ! $deal ) {
 			return new WP_Error( 'rayetun_crm_deal_not_found', __( 'Deal not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
 		}
 
-		$wpdb->delete( Rayetun_CRM_DB::table( 'deals' ), array( 'id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->delete( Rayetun_CRM_DB::table( 'deal_contacts' ), array( 'deal_id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		$ok = true;
+
+		foreach ( array( 'tasks', 'activities' ) as $slug ) {
+			$table = Rayetun_CRM_DB::table( $slug );
+			$ok    = $ok
+				&& false !== $wpdb->delete( $table, array( 'deal_id' => $id, 'contact_id' => 0 ), array( '%d', '%d' ) ) // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				&& false !== $wpdb->update( $table, array( 'deal_id' => 0 ), array( 'deal_id' => $id ), array( '%d' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		foreach ( array( 'deal_contacts', 'files' ) as $slug ) {
+			$ok = $ok && false !== $wpdb->delete( Rayetun_CRM_DB::table( $slug ), array( 'deal_id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		// custom_field_values has no entity column; only remove values of deal fields.
+		$ok = $ok && false !== $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"DELETE v FROM %i v INNER JOIN %i f ON f.id = v.field_id WHERE f.entity = 'deal' AND v.entity_id = %d",
+				Rayetun_CRM_DB::table( 'custom_field_values' ),
+				Rayetun_CRM_DB::table( 'custom_fields' ),
+				$id
+			)
+		);
+
+		$ok = $ok && false !== $wpdb->delete( Rayetun_CRM_DB::table( 'deals' ), array( 'id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		if ( ! $ok ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			return new WP_Error( 'rayetun_crm_delete_failed', __( 'Could not delete the deal. Nothing was changed.', 'rayetun-crm' ), array( 'status' => 500 ) );
+		}
+
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		/**
+		 * Fires after a deal and its related rows are deleted.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param int   $id   Deleted deal ID.
+		 * @param array $deal The deal as it was before deletion.
+		 */
+		do_action( 'rayetun_crm_deal_deleted', $id, $deal );
 
 		return true;
 	}

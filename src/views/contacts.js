@@ -46,6 +46,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 
 	const [ search, setSearch ] = useState( '' );
 	const [ status, setStatus ] = useState( '' );
+	const [ missingEmail, setMissingEmail ] = useState( false );
 	const [ orderby, setOrderby ] = useState( 'created' );
 	const [ order, setOrder ] = useState( 'desc' );
 	const [ page, setPage ] = useState( 1 );
@@ -84,6 +85,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 		setActiveView( v.id );
 		setSearch( v.filters.search || '' );
 		setStatus( v.filters.status || '' );
+		setMissingEmail( !! v.filters.missing_email );
 		setOrderby( v.filters.orderby || 'created' );
 		setOrder( v.filters.order || 'desc' );
 		setPage( 1 );
@@ -93,6 +95,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 		setActiveView( '' );
 		setSearch( '' );
 		setStatus( '' );
+		setMissingEmail( false );
 		setOrderby( 'created' );
 		setOrder( 'desc' );
 		setPage( 1 );
@@ -105,7 +108,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 			return;
 		}
 		try {
-			await request( 'views', 'POST', { name, filters: { search, status, orderby, order } } );
+			await request( 'views', 'POST', { name, filters: { search, status, missing_email: missingEmail, orderby, order } } );
 			loadViews();
 		} catch ( err ) {
 			setError( err.message || __( 'Could not save the view.', 'rayetun-crm' ) );
@@ -131,7 +134,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 
 	const load = useCallback( () => {
 		setLoading( true );
-		fetchCollection( 'contacts', { search, status, orderby, order, page, per_page: PER_PAGE } )
+		fetchCollection( 'contacts', { search, status, ...( missingEmail ? { missing_email: 1 } : {} ), orderby, order, page, per_page: PER_PAGE } )
 			.then( ( res ) => {
 				setItems( res.items );
 				setTotal( res.total );
@@ -139,7 +142,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 			} )
 			.catch( ( err ) => setError( err.message || __( 'Failed to load contacts.', 'rayetun-crm' ) ) )
 			.finally( () => setLoading( false ) );
-	}, [ search, status, orderby, order, page ] );
+	}, [ search, status, missingEmail, orderby, order, page ] );
 
 	useEffect( () => {
 		const t = setTimeout( load, search ? 300 : 0 );
@@ -202,7 +205,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 		setExporting( true );
 		setError( null );
 		try {
-			const path = addQueryArgs( 'contacts/export', { search, status } );
+			const path = addQueryArgs( 'contacts/export', { search, status, ...( missingEmail ? { missing_email: 1 } : {} ) } );
 			const { filename, csv } = await request( path, 'GET' );
 			const blob = new Blob( [ csv ], { type: 'text/csv;charset=utf-8' } );
 			const url = URL.createObjectURL( blob );
@@ -258,7 +261,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 					type="search"
 					value={ search }
 					onChange={ ( e ) => { setSearch( e.target.value ); setActiveView( '' ); setPage( 1 ); } }
-					placeholder={ __( 'Search name or email…', 'rayetun-crm' ) }
+					placeholder={ __( 'Search name, email, company or website…', 'rayetun-crm' ) }
 				/>
 				<select
 					className="rtcrm-select"
@@ -271,6 +274,14 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 						</option>
 					) ) }
 				</select>
+				<button
+					type="button"
+					className="rtcrm-filterchip"
+					aria-pressed={ missingEmail }
+					onClick={ () => { setMissingEmail( ! missingEmail ); setActiveView( '' ); setPage( 1 ); } }
+				>
+					{ __( 'Missing email', 'rayetun-crm' ) }
+				</button>
 				<div className="rtcrm-spacer" />
 				<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ doExport } disabled={ exporting }>
 					{ exporting ? __( 'Exporting…', 'rayetun-crm' ) : __( 'Export', 'rayetun-crm' ) }
@@ -379,7 +390,9 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 											>
 												{ c.full_name }
 											</button>
-											<div className="rtcrm-sub">{ c.email }</div>
+											<div className="rtcrm-sub">
+												{ c.email || <span className="rtcrm-sub--muted">{ __( 'No email', 'rayetun-crm' ) }</span> }
+											</div>
 										</div>
 									</div>
 								</td>
@@ -427,6 +440,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 					onClose={ () => setPanel( null ) }
 					onSaved={ onSaved }
 					onDeleted={ onDeleted }
+					onOpenContact={ ( c ) => setPanel( { contact: c } ) }
 				/>
 			) }
 

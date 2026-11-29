@@ -7,12 +7,13 @@ import { request } from '../lib/api';
 import useDialog from '../lib/use-dialog';
 
 const TARGETS = [
-	{ key: 'email', label: __( 'Email (required)', 'rayetun-crm' ) },
+	{ key: 'email', label: __( 'Email', 'rayetun-crm' ) },
 	{ key: 'first_name', label: __( 'First name', 'rayetun-crm' ) },
 	{ key: 'last_name', label: __( 'Last name', 'rayetun-crm' ) },
 	{ key: 'phone', label: __( 'Phone', 'rayetun-crm' ) },
 	{ key: 'company', label: __( 'Company', 'rayetun-crm' ) },
 	{ key: 'website', label: __( 'Website', 'rayetun-crm' ) },
+	{ key: 'linkedin', label: __( 'LinkedIn URL', 'rayetun-crm' ) },
 	{ key: 'status', label: __( 'Status', 'rayetun-crm' ) },
 	{ key: 'source', label: __( 'Source', 'rayetun-crm' ) },
 	{ key: 'tags', label: __( 'Tags', 'rayetun-crm' ) },
@@ -116,8 +117,10 @@ export default function ImportDialog( { onClose, onDone } ) {
 	};
 
 	const run = async () => {
-		if ( mapping.email === '' || mapping.email === undefined ) {
-			setError( __( 'Map the Email column before importing.', 'rayetun-crm' ) );
+		// Each contact needs an identifier; rows missing all of them are reported as errors.
+		const mapped = ( key ) => mapping[ key ] !== '' && mapping[ key ] !== undefined;
+		if ( ! [ 'email', 'company', 'website', 'linkedin' ].some( mapped ) ) {
+			setError( __( 'Map at least one of Email, Company, Website or LinkedIn URL before importing.', 'rayetun-crm' ) );
 			return;
 		}
 		setRunning( true );

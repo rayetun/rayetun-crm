@@ -181,6 +181,18 @@ final class Rayetun_CRM_WooCommerce {
 			return array( 'available' => false );
 		}
 
+		// Without an email there is no customer to match. An empty 'customer'
+		// argument would not filter at all and return other people's orders.
+		if ( ! is_email( $email ) ) {
+			return array(
+				'available'   => true,
+				'currency'    => html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ),
+				'order_count' => 0,
+				'total_spent' => 0,
+				'orders'      => array(),
+			);
+		}
+
 		$orders = wc_get_orders(
 			array(
 				'limit'    => 20,

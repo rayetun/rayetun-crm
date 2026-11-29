@@ -337,6 +337,30 @@
 	padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 14px;
 }
 
+/* Duplicate warning and merge prompt (contact panel). */
+.rtcrm-notice {
+	background: #fffaeb; border: 1px solid #fedf89; color: #7a2e0e;
+	padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 14px;
+	p { margin: 6px 0 0; }
+	ul { margin: 6px 0 0; padding: 0; list-style: none; }
+	li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+}
+.rtcrm-notice--merge { background: #f5f5ff; border-color: #c7c9fa; color: var( --rtcrm-text ); }
+.rtcrm-notice__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.rtcrm-linkbtn {
+	background: none; border: 0; padding: 0; cursor: pointer;
+	color: var( --rtcrm-accent ); font: inherit; font-weight: 600; text-decoration: underline;
+}
+.rtcrm-field-hint { display: block; margin: -6px 0 12px; font-size: 12px; color: var( --rtcrm-muted ); }
+.rtcrm-sub--muted { font-style: italic; color: var( --rtcrm-muted ); }
+
+/* Toggle chip in the contacts toolbar ("Missing email"). */
+.rtcrm-filterchip {
+	border: 1px solid var( --rtcrm-border ); background: var( --rtcrm-surface ); color: var( --rtcrm-text );
+	border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+	&[aria-pressed="true"] { background: var( --rtcrm-accent-soft ); border-color: var( --rtcrm-accent ); color: var( --rtcrm-accent ); font-weight: 600; }
+}
+
 /* Slide-over */
 .rtcrm-slideover { position: fixed; inset: 0; z-index: 100000; }
 .rtcrm-slideover__backdrop { position: absolute; inset: 0; background: rgba( 17, 20, 32, 0.4 ); }
