@@ -63,6 +63,61 @@ function rayetun_crm() {
 }
 
 /**
+ * Sends a lead into the CRM from any form or code.
+ *
+ * Finds or creates the contact by email, applies tags and source, logs the
+ * submission on the timeline and, when `pipeline_id` is given, creates a deal.
+ * Call it on or after `init`. To avoid a hard dependency on this plugin, fire
+ * the action instead: `do_action( 'rayetun_crm_capture_lead', $lead );`.
+ *
+ * Example:
+ *
+ *     $result = rayetun_crm_capture_lead( array(
+ *         'email'      => 'jane@example.com',
+ *         'first_name' => 'Jane',
+ *         'message'    => 'I need a new website.',
+ *         'source'     => 'Contact form',
+ *         'tags'       => array( 'website-lead' ),
+ *     ) );
+ *
+ * @since 1.1.0
+ *
+ * @param array $lead {
+ *     Lead data. Only `email` is required.
+ *
+ *     @type string   $email         Lead email.
+ *     @type string   $first_name    First name.
+ *     @type string   $last_name     Last name.
+ *     @type string   $phone         Phone.
+ *     @type string   $company       Company name.
+ *     @type string   $website       Website URL.
+ *     @type string   $linkedin      LinkedIn URL.
+ *     @type string   $source        Source label. Default the UTM source, else "Website form".
+ *     @type string[] $tags          Tags to add.
+ *     @type string   $message       The submitted message.
+ *     @type string   $form          Form name shown on the timeline.
+ *     @type string   $landing_page  URL the lead came from.
+ *     @type array    $utm           utm_source, utm_medium, utm_campaign, utm_term, utm_content.
+ *     @type int      $pipeline_id   Also create a deal in this pipeline.
+ *     @type int      $stage_id      Stage for the deal. Default the pipeline's first stage.
+ *     @type string   $deal_title    Default "New website lead".
+ *     @type float    $deal_value    Default 0.
+ *     @type string   $deal_currency Currency symbol or code.
+ * }
+ * @return int|WP_Error The contact ID, or WP_Error (no valid email, or the CRM is not running yet).
+ */
+function rayetun_crm_capture_lead( array $lead ) {
+	if ( ! class_exists( 'Rayetun_CRM_Lead_Capture', false ) ) {
+		return new WP_Error(
+			'rayetun_crm_not_ready',
+			__( 'RayEtun CRM is not running yet. Send leads on or after the init hook.', 'rayetun-crm' )
+		);
+	}
+
+	return Rayetun_CRM_Lead_Capture::capture( $lead );
+}
+
+/**
  * Boots the plugin.
  *
  * Hooked to `init` at priority 5 rather than `plugins_loaded`: feature labels

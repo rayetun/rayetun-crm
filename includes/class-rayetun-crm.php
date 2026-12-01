@@ -74,6 +74,11 @@ final class Rayetun_CRM {
 		Rayetun_CRM_Activities::register();
 		Rayetun_CRM_Scoring::register();
 
+		// Public "send a lead in" action (see rayetun_crm_capture_lead()).
+		// Always on: it is an explicit developer call, unlike the form
+		// auto-capture that the Lead capture forms module switches.
+		add_action( 'rayetun_crm_capture_lead', array( 'Rayetun_CRM_Lead_Capture', 'on_capture_action' ), 10, 1 );
+
 		// Optional modules — registration is suspended when switched off under
 		// Settings → Modules. Data is preserved either way.
 		if ( Rayetun_CRM_Modules::is_enabled( 'tasks' ) ) {

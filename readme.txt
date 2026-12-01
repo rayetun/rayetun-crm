@@ -125,7 +125,7 @@ No. All CRM data lives in your own WordPress database, and the plugin makes no e
 
 = 🔌 Which form plugins are supported? =
 
-Contact Form 7, WPForms, and Fluent Forms are auto-detected; submissions become contacts automatically. There is also a built-in native form (shortcode and block). More integrations are added in future updates.
+Contact Form 7, WPForms, and Fluent Forms are auto-detected; submissions become contacts automatically. There is also a built-in native form (shortcode and block). Any other form can send leads with one line of PHP: see "For developers" under Development. More integrations are added in future updates.
 
 = 👣 Does it track my visitors? =
 
@@ -179,6 +179,23 @@ To build from source:
 `npm install && npm run build`
 
 That regenerates everything in `build/`. No build step is needed to *use* the plugin; the compiled output is included.
+
+= For developers: send leads from your own form =
+
+Any form or code can send a lead into the CRM. Call the function, or fire the action if you don't want a hard dependency on this plugin (the action does nothing when the CRM isn't active). Do it on or after the `init` hook.
+
+`rayetun_crm_capture_lead( array( 'email' => 'jane@example.com', 'first_name' => 'Jane', 'message' => 'I need a new website.', 'source' => 'Contact form', 'tags' => array( 'website-lead' ) ) );`
+
+`do_action( 'rayetun_crm_capture_lead', $lead );`
+
+Only `email` is required. Optional keys: `first_name`, `last_name`, `phone`, `company`, `website`, `linkedin`, `source`, `tags`, `message`, `form`, `landing_page` and `utm`. Add `pipeline_id` (and optionally `stage_id`, `deal_title`, `deal_value`, `deal_currency`) to also create a deal. The function returns the contact ID or a `WP_Error`. A lead sent with the action that can't be saved fires `rayetun_crm_lead_capture_failed` with the error and the lead.
+
+Two hooks with similar names do opposite jobs:
+
+* `rayetun_crm_capture_lead` is a **command**: you fire it to send a lead in.
+* `rayetun_crm_lead_captured` is an **event**: the CRM fires it after a lead is saved, with the contact ID, the lead data and the new deal ID (or 0).
+
+Other events you can listen to: `rayetun_crm_contact_created`, `rayetun_crm_contact_updated`, `rayetun_crm_contact_deleted`, `rayetun_crm_contacts_merged`, `rayetun_crm_deal_stage_changed`, `rayetun_crm_deal_deleted`, `rayetun_crm_activity_logged`, `rayetun_crm_activity_deleted` and `rayetun_crm_order_synced`.
 
 == External Services ==
 
