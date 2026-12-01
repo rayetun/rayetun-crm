@@ -120,6 +120,7 @@ export default function App() {
 								canEdit={ !! boot.capabilities?.edit }
 								canManage={ !! boot.capabilities?.manage }
 								canEmail={ !! modules.email }
+								canDeals={ !! modules.pipeline }
 								intent={ intent }
 								onIntentDone={ () => setIntent( null ) }
 							/>

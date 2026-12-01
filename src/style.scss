@@ -951,3 +951,12 @@
 .rtcrm-tl__del { flex: 0 0 auto; align-self: flex-start; width: 26px; height: 26px; font-size: 16px; opacity: 0.55; }
 .rtcrm-tl__del:hover,
 .rtcrm-tl__del:focus-visible { opacity: 1; }
+
+/* Import (1.1.0) */
+.rtcrm-modal--import { width: 580px; }
+.rtcrm-field-hint--flow { margin: 0 0 10px; }
+.rtcrm-importdeals { margin-top: 16px; padding-top: 14px; border-top: 1px solid var( --rtcrm-border ); }
+.rtcrm-importdeals__opts { margin-top: 12px; }
+.rtcrm-failed { margin-top: 16px; }
+.rtcrm-failed__list { margin: 0 0 10px; padding-left: 18px; font-size: 13px; color: var( --rtcrm-text ); }
+.rtcrm-failed__list li { margin-bottom: 4px; }

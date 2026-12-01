@@ -245,6 +245,97 @@ final class Rayetun_CRM_Custom_Fields {
 	}
 
 	/**
+	 * Checks imported custom values against their field definitions.
+	 *
+	 * Unlike save_values(), which quietly blanks a value it can't store, this
+	 * reports each bad value so the import can reject the row. Select values
+	 * match their options case-insensitively and take the option's spelling;
+	 * options are never added. Empty values and unknown keys are left out.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array  $values Map of field_key => raw value.
+	 * @param string $entity Entity slug. Default 'contact'.
+	 * @return array{values: array<string,string>, errors: string[]}
+	 */
+	public static function check_import_values( array $values, $entity = 'contact' ) {
+		$clean  = array();
+		$errors = array();
+
+		foreach ( self::definitions( $entity ) as $def ) {
+			$key = $def['field_key'];
+			if ( ! array_key_exists( $key, $values ) || is_array( $values[ $key ] ) ) {
+				continue;
+			}
+
+			$raw = trim( sanitize_text_field( wp_unslash( (string) $values[ $key ] ) ) );
+			if ( '' === $raw ) {
+				continue;
+			}
+
+			$value = $raw;
+			$error = '';
+
+			switch ( $def['type'] ) {
+				case 'select':
+					$value = '';
+					foreach ( $def['options'] as $option ) {
+						if ( 0 === strcasecmp( $option, $raw ) ) {
+							$value = $option;
+							break;
+						}
+					}
+					if ( '' === $value ) {
+						/* translators: 1: field label, 2: the value, 3: comma-separated allowed options. */
+						$error = sprintf( __( '%1$s: “%2$s” is not one of the options (%3$s).', 'rayetun-crm' ), $def['label'], $raw, implode( ', ', $def['options'] ) );
+					}
+					break;
+				case 'number':
+					if ( ! is_numeric( $raw ) ) {
+						/* translators: 1: field label, 2: the value. */
+						$error = sprintf( __( '%1$s: “%2$s” is not a number.', 'rayetun-crm' ), $def['label'], $raw );
+					}
+					break;
+				case 'date':
+					if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $raw, $m ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+						/* translators: 1: field label, 2: the value. */
+						$error = sprintf( __( '%1$s: “%2$s” is not a date in YYYY-MM-DD format.', 'rayetun-crm' ), $def['label'], $raw );
+					}
+					break;
+				case 'checkbox':
+					$lower = strtolower( $raw );
+					if ( in_array( $lower, array( '1', 'yes', 'y', 'true', 'x' ), true ) ) {
+						$value = '1';
+					} elseif ( in_array( $lower, array( '0', 'no', 'n', 'false' ), true ) ) {
+						$value = '0';
+					} else {
+						/* translators: 1: field label, 2: the value. */
+						$error = sprintf( __( '%1$s: “%2$s” is not yes or no.', 'rayetun-crm' ), $def['label'], $raw );
+					}
+					break;
+				case 'url':
+					$value = esc_url_raw( preg_match( '#^[a-z][a-z0-9+.-]*://#i', $raw ) ? $raw : 'https://' . $raw );
+					if ( '' === $value || ! wp_parse_url( $value, PHP_URL_HOST ) ) {
+						/* translators: 1: field label, 2: the value. */
+						$error = sprintf( __( '%1$s: “%2$s” is not a web address.', 'rayetun-crm' ), $def['label'], $raw );
+					}
+					break;
+			}
+
+			if ( '' !== $error ) {
+				$errors[] = $error;
+			} else {
+				$clean[ $key ] = $value;
+			}
+		}
+
+		return array(
+			'values' => $clean,
+			'errors' => $errors,
+		);
+	}
+
+	/**
 	 * Sanitises a value according to its field definition.
 	 *
 	 * @since 1.0.0

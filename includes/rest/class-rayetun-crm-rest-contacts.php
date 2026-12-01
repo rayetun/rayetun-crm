@@ -322,7 +322,15 @@ final class Rayetun_CRM_Rest_Contacts {
 			return new WP_Error( 'rayetun_crm_too_many_rows', __( 'Import at most 2000 rows per request.', 'rayetun-crm' ), array( 'status' => 400 ) );
 		}
 
-		return rest_ensure_response( Rayetun_CRM_Contacts::import_rows( $rows, $duplicate ) );
+		// Optional: create a deal for each new contact ({pipeline_id, stage_id, title, value, currency}).
+		$deal = isset( $body['deal'] ) && is_array( $body['deal'] ) ? $body['deal'] : array();
+
+		$result = Rayetun_CRM_Contacts::import_rows( $rows, $duplicate, $deal );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
 	}
 
 	/**

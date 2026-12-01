@@ -43,7 +43,7 @@ function StatusBadge( { status } ) {
 	return <span className={ `rtcrm-badge rtcrm-badge--${ status }` }>{ status }</span>;
 }
 
-export default function Contacts( { canEdit, canManage = false, canEmail = true, intent, onIntentDone } ) {
+export default function Contacts( { canEdit, canManage = false, canEmail = true, canDeals = false, intent, onIntentDone } ) {
 	const [ items, setItems ] = useState( [] );
 	const [ total, setTotal ] = useState( 0 );
 	const [ loading, setLoading ] = useState( true );
@@ -474,6 +474,8 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 
 			{ importOpen && (
 				<ImportDialog
+					fields={ fields }
+					canDeals={ canDeals }
 					onClose={ () => setImportOpen( false ) }
 					onDone={ () => { setImportOpen( false ); load(); } }
 				/>

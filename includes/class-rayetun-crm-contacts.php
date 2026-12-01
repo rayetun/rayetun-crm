@@ -504,59 +504,153 @@ final class Rayetun_CRM_Contacts {
 	/**
 	 * Imports an array of mapped rows.
 	 *
-	 * Each row is a map of contact field => value (tags as a comma string).
-	 * Duplicate emails are skipped or updated per $duplicate. Rows without an
-	 * email are created when they have a company, website or LinkedIn URL.
+	 * Each row is a map of contact field => value. Besides the contact fields
+	 * it may carry:
+	 * - `tags`: a comma-separated string;
+	 * - `full_name`: split on the first space into first/last name, unless
+	 *   those are mapped too;
+	 * - `custom`: a map of custom field_key => value, checked against the
+	 *   field (a value that isn't a select option rejects the row);
+	 * - `deal_title`: the deal title for this row, when deals are created.
+	 *
+	 * Duplicates match by email; a row without an email matches by website
+	 * domain, then by company name. They are skipped or updated per
+	 * $duplicate. On update, empty cells leave existing values alone.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Email is optional.
+	 * @since 1.1.0 Email is optional; custom fields, deals, per-row failures.
 	 *
 	 * @param array  $rows      Mapped rows.
 	 * @param string $duplicate 'skip' or 'update'.
-	 * @return array{created:int,updated:int,skipped:int,errors:int}
+	 * @param array  $deal {
+	 *     Optional. Create a deal for each new contact.
+	 *
+	 *     @type int    $pipeline_id Pipeline.
+	 *     @type int    $stage_id    Stage in that pipeline.
+	 *     @type string $title       Title pattern used when a row has no deal_title.
+	 *                               Placeholders: {company}, {name}, {first_name},
+	 *                               {last_name}, {website}, {email}. Default '{company}'.
+	 *     @type float  $value       Deal value. Default 0.
+	 *     @type string $currency    Currency symbol or code.
+	 * }
+	 * @return array|WP_Error {created, updated, skipped, errors, deals, failed}; `failed`
+	 *                        lists each rejected row as {row: 0-based index in $rows, reason}.
 	 */
-	public static function import_rows( array $rows, $duplicate = 'skip' ) {
+	public static function import_rows( array $rows, $duplicate = 'skip', array $deal = array() ) {
+		$deal = $deal ? self::import_deal_settings( $deal ) : array();
+		if ( is_wp_error( $deal ) ) {
+			return $deal;
+		}
+
 		$created = 0;
 		$updated = 0;
 		$skipped = 0;
-		$errors  = 0;
+		$deals   = 0;
+		$failed  = array();
 
-		foreach ( $rows as $raw ) {
+		foreach ( array_values( $rows ) as $index => $raw ) {
 			if ( ! is_array( $raw ) ) {
-				$errors++;
+				$failed[] = array(
+					'row'    => $index,
+					'reason' => __( 'The row could not be read.', 'rayetun-crm' ),
+				);
 				continue;
 			}
 
-			$email_raw = isset( $raw['email'] ) ? trim( (string) wp_unslash( $raw['email'] ) ) : '';
+			$custom = isset( $raw['custom'] ) && is_array( $raw['custom'] ) ? $raw['custom'] : array();
+			$title  = isset( $raw['deal_title'] ) && is_scalar( $raw['deal_title'] ) ? sanitize_text_field( wp_unslash( (string) $raw['deal_title'] ) ) : '';
+			unset( $raw['custom'], $raw['deal_title'] );
+
+			// Only non-empty cells: an update never wipes a value the file
+			// simply doesn't have.
+			$fields = array();
+			foreach ( $raw as $key => $value ) {
+				if ( is_scalar( $value ) && '' !== trim( (string) $value ) ) {
+					$fields[ $key ] = trim( (string) $value );
+				}
+			}
+
+			if ( isset( $fields['full_name'] ) ) {
+				$parts = preg_split( '/\s+/', $fields['full_name'], 2 );
+				if ( ! isset( $fields['first_name'] ) ) {
+					$fields['first_name'] = $parts[0];
+				}
+				if ( ! isset( $fields['last_name'] ) && isset( $parts[1] ) ) {
+					$fields['last_name'] = $parts[1];
+				}
+				unset( $fields['full_name'] );
+			}
+
+			if ( isset( $fields['tags'] ) ) {
+				$fields['tags'] = array_values( array_filter( array_map( 'trim', explode( ',', $fields['tags'] ) ) ) );
+			}
+
+			$email_raw = isset( $fields['email'] ) ? $fields['email'] : '';
 			$email     = sanitize_email( $email_raw );
 			if ( '' !== $email_raw && ! is_email( $email ) ) {
-				$errors++;
+				$failed[] = array(
+					'row'    => $index,
+					/* translators: %s: the email value from the file. */
+					'reason' => sprintf( __( '“%s” is not a valid email address.', 'rayetun-crm' ), $email_raw ),
+				);
 				continue;
 			}
 
-			if ( isset( $raw['tags'] ) && is_string( $raw['tags'] ) ) {
-				$raw['tags'] = array_values( array_filter( array_map( 'trim', explode( ',', $raw['tags'] ) ) ) );
+			$checked = Rayetun_CRM_Custom_Fields::check_import_values( $custom );
+			if ( $checked['errors'] ) {
+				$failed[] = array(
+					'row'    => $index,
+					'reason' => implode( ' ', $checked['errors'] ),
+				);
+				continue;
+			}
+			if ( $checked['values'] ) {
+				$fields['custom'] = $checked['values'];
 			}
 
-			$existing = self::id_by_email( $email );
+			$existing = self::match_for_import(
+				$email,
+				isset( $fields['website'] ) ? $fields['website'] : '',
+				isset( $fields['company'] ) ? $fields['company'] : ''
+			);
 
 			if ( $existing ) {
-				if ( 'update' === $duplicate ) {
-					$result = self::update( $existing, $raw );
-					if ( true === $result ) {
-						$updated++;
-					} else {
-						$errors++;
-					}
-				} else {
+				if ( 'update' !== $duplicate ) {
 					$skipped++;
+					continue;
 				}
-			} else {
-				$result = self::create( $raw );
+				$result = self::update( $existing, $fields );
 				if ( is_wp_error( $result ) ) {
-					$errors++;
+					$failed[] = array(
+						'row'    => $index,
+						'reason' => $result->get_error_message(),
+					);
 				} else {
-					$created++;
+					$updated++;
+				}
+				continue;
+			}
+
+			$id = self::create( $fields );
+			if ( is_wp_error( $id ) ) {
+				$failed[] = array(
+					'row'    => $index,
+					'reason' => $id->get_error_message(),
+				);
+				continue;
+			}
+			$created++;
+
+			if ( $deal ) {
+				$deal_id = self::import_deal( $id, $deal, $title );
+				if ( is_wp_error( $deal_id ) ) {
+					$failed[] = array(
+						'row'    => $index,
+						/* translators: %s: reason the deal failed. */
+						'reason' => sprintf( __( 'The contact was created, but not its deal: %s', 'rayetun-crm' ), $deal_id->get_error_message() ),
+					);
+				} else {
+					$deals++;
 				}
 			}
 		}
@@ -565,8 +659,126 @@ final class Rayetun_CRM_Contacts {
 			'created' => $created,
 			'updated' => $updated,
 			'skipped' => $skipped,
-			'errors'  => $errors,
+			'errors'  => count( $failed ),
+			'deals'   => $deals,
+			'failed'  => $failed,
 		);
+	}
+
+	/**
+	 * Validates the "create a deal for each row" settings of an import.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array $deal Raw settings.
+	 * @return array|WP_Error Normalized settings.
+	 */
+	private static function import_deal_settings( array $deal ) {
+		if ( ! Rayetun_CRM_Modules::is_enabled( 'pipeline' ) ) {
+			return new WP_Error( 'rayetun_crm_pipeline_off', __( 'Turn on the Sales pipeline module to create deals on import.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		$pipeline_id = isset( $deal['pipeline_id'] ) ? absint( $deal['pipeline_id'] ) : 0;
+		$stage_id    = isset( $deal['stage_id'] ) ? absint( $deal['stage_id'] ) : 0;
+
+		if ( ! $pipeline_id || ! Rayetun_CRM_Pipelines::get( $pipeline_id ) ) {
+			return new WP_Error( 'rayetun_crm_import_pipeline', __( 'Choose a pipeline for the new deals.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+		if ( ! Rayetun_CRM_Pipelines::stage_in_pipeline( $stage_id, $pipeline_id ) ) {
+			return new WP_Error( 'rayetun_crm_import_stage', __( 'Choose a stage in that pipeline for the new deals.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		$value = isset( $deal['value'] ) && '' !== $deal['value'] ? $deal['value'] : 0;
+		if ( ! is_numeric( $value ) || $value < 0 ) {
+			return new WP_Error( 'rayetun_crm_import_value', __( 'The deal value must be zero or more.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		$title = isset( $deal['title'] ) ? sanitize_text_field( wp_unslash( (string) $deal['title'] ) ) : '';
+
+		return array(
+			'pipeline_id' => $pipeline_id,
+			'stage_id'    => $stage_id,
+			'title'       => '' !== trim( $title ) ? $title : '{company}',
+			'value'       => (float) $value,
+			'currency'    => isset( $deal['currency'] ) ? sanitize_text_field( wp_unslash( (string) $deal['currency'] ) ) : '',
+		);
+	}
+
+	/**
+	 * Creates the deal for a contact created by an import.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int    $contact_id New contact ID.
+	 * @param array  $deal       Normalized settings from import_deal_settings().
+	 * @param string $title      The row's own deal title, or ''.
+	 * @return int|WP_Error Deal ID.
+	 */
+	private static function import_deal( $contact_id, array $deal, $title ) {
+		$contact = self::get( $contact_id );
+
+		if ( '' === trim( $title ) ) {
+			$title = strtr(
+				$deal['title'],
+				array(
+					'{company}'    => $contact['company'],
+					'{name}'       => $contact['full_name'],
+					'{first_name}' => $contact['first_name'],
+					'{last_name}'  => $contact['last_name'],
+					'{website}'    => self::normalize_domain( $contact['website'] ),
+					'{email}'      => $contact['email'],
+				)
+			);
+		}
+		$title = trim( $title );
+		if ( '' === $title ) {
+			$title = $contact['full_name'];
+		}
+
+		$args = array(
+			'title'       => $title,
+			'pipeline_id' => $deal['pipeline_id'],
+			'stage_id'    => $deal['stage_id'],
+			'value'       => $deal['value'],
+			'contact_ids' => array( (int) $contact_id ),
+		);
+		if ( '' !== $deal['currency'] ) {
+			$args['currency'] = $deal['currency'];
+		}
+
+		return Rayetun_CRM_Deals::create( $args );
+	}
+
+	/**
+	 * Finds the existing contact an import row refers to: by email, or, when
+	 * the row has none, by website domain and then by company name.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $email   Sanitized email, or ''.
+	 * @param string $website Website from the row.
+	 * @param string $company Company from the row.
+	 * @return int Contact ID, or 0.
+	 */
+	private static function match_for_import( $email, $website, $company ) {
+		if ( '' !== $email ) {
+			return self::id_by_email( $email );
+		}
+
+		$similar = self::find_similar( $website, $company, 0 );
+		foreach ( array( 'website', 'company' ) as $kind ) {
+			$ids = array();
+			foreach ( $similar as $contact ) {
+				if ( $kind === $contact['match'] ) {
+					$ids[] = (int) $contact['id'];
+				}
+			}
+			if ( $ids ) {
+				return min( $ids ); // The oldest, as a merge would keep.
+			}
+		}
+
+		return 0;
 	}
 
 	/**
