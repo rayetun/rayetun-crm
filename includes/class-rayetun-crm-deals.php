@@ -266,10 +266,7 @@ final class Rayetun_CRM_Deals {
 
 		// Changing the stage in the edit form is a move like a drag on the board.
 		if ( $moved ) {
-			self::record_stage( $id, (int) $current['stage_id'], (int) $update['stage_id'], $update['stage_since'] );
-
-			/** This action is documented in includes/class-rayetun-crm-deals.php */
-			do_action( 'rayetun_crm_deal_stage_changed', $id, (int) $update['stage_id'], (int) $current['stage_id'] );
+			self::stage_changed( $id, (int) $update['stage_id'], (int) $current['stage_id'], $update['stage_since'] );
 		}
 
 		return true;
@@ -313,20 +310,7 @@ final class Rayetun_CRM_Deals {
 			array( '%d' )
 		);
 
-		self::record_stage( (int) $id, (int) $deal['stage_id'], $stage_id, $now );
-
-		/**
-		 * Fires when a deal moves to a new stage, from the board or the
-		 * deal's edit form.
-		 *
-		 * @since 1.0.0
-		 * @since 1.1.0 Also fires when the stage is changed in the edit form.
-		 *
-		 * @param int $id        Deal ID.
-		 * @param int $stage_id  New stage ID.
-		 * @param int $from      Previous stage ID.
-		 */
-		do_action( 'rayetun_crm_deal_stage_changed', (int) $id, $stage_id, (int) $deal['stage_id'] );
+		self::stage_changed( (int) $id, $stage_id, (int) $deal['stage_id'], $now );
 
 		return true;
 	}
@@ -400,6 +384,83 @@ final class Rayetun_CRM_Deals {
 		do_action( 'rayetun_crm_deal_deleted', $id, $deal );
 
 		return true;
+	}
+
+	/**
+	 * Records a stage move and fires the stage hooks.
+	 *
+	 * Used by the board (`move()`) and the edit form (`update()`); a new deal
+	 * gets a history entry but none of these hooks.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int    $deal_id Deal ID.
+	 * @param int    $to      New stage ID.
+	 * @param int    $from    Previous stage ID.
+	 * @param string $when    Local 'Y-m-d H:i:s'.
+	 * @return void
+	 */
+	private static function stage_changed( $deal_id, $to, $from, $when ) {
+		global $wpdb;
+
+		self::record_stage( $deal_id, $from, $to, $when );
+
+		/**
+		 * Fires when a deal moves to a new stage, from the board or the
+		 * deal's edit form.
+		 *
+		 * @since 1.0.0
+		 * @since 1.1.0 Also fires when the stage is changed in the edit form.
+		 *
+		 * @param int $deal_id Deal ID.
+		 * @param int $to      New stage ID.
+		 * @param int $from    Previous stage ID.
+		 */
+		do_action( 'rayetun_crm_deal_stage_changed', (int) $deal_id, (int) $to, (int) $from );
+
+		$flags = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			'SELECT id, is_won, is_lost FROM %i WHERE id IN ( %d, %d )',
+			Rayetun_CRM_DB::table( 'stages' ),
+			(int) $from,
+			(int) $to
+		), OBJECT_K );
+
+		$new = isset( $flags[ $to ] ) ? $flags[ $to ] : null;
+		$old = isset( $flags[ $from ] ) ? $flags[ $from ] : null;
+
+		if ( $new && $new->is_won && ! ( $old && $old->is_won ) ) {
+			/**
+			 * Fires when a deal moves into a won stage.
+			 *
+			 * Fires after `rayetun_crm_deal_stage_changed`, from the board or
+			 * the deal's edit form. Not fired for a deal created in a won
+			 * stage, or moved between two won stages.
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param int $deal_id Deal ID.
+			 * @param int $to      The won stage's ID.
+			 * @param int $from    Previous stage ID.
+			 */
+			do_action( 'rayetun_crm_deal_won', (int) $deal_id, (int) $to, (int) $from );
+		}
+
+		if ( $new && $new->is_lost && ! ( $old && $old->is_lost ) ) {
+			/**
+			 * Fires when a deal moves into a lost stage.
+			 *
+			 * Fires after `rayetun_crm_deal_stage_changed`, from the board or
+			 * the deal's edit form. Not fired for a deal created in a lost
+			 * stage, or moved between two lost stages.
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param int $deal_id Deal ID.
+			 * @param int $to      The lost stage's ID.
+			 * @param int $from    Previous stage ID.
+			 */
+			do_action( 'rayetun_crm_deal_lost', (int) $deal_id, (int) $to, (int) $from );
+		}
 	}
 
 	/**

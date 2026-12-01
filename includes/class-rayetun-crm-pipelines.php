@@ -2,9 +2,8 @@
 /**
  * Pipelines and stages model.
  *
- * A pipeline is an ordered set of stages that deals move through. The free tier
- * allows a single pipeline (enforced on create via the pipeline-limit filter);
- * Pro removes the cap.
+ * A pipeline is an ordered set of stages that deals move through. A site can
+ * have as many pipelines as it needs.
  *
  * @package Rayetun\CRM
  */
@@ -116,12 +115,12 @@ final class Rayetun_CRM_Pipelines {
 	}
 
 	/**
-	 * Creates a pipeline with default stages, enforcing the edition limit.
+	 * Creates a pipeline with default stages.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @param string $name Pipeline name.
-	 * @return int|WP_Error New pipeline ID, or WP_Error when the limit is hit.
+	 * @return int|WP_Error New pipeline ID, or WP_Error (e.g. no name).
 	 */
 	public static function create( $name ) {
 		global $wpdb;

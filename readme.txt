@@ -195,7 +195,9 @@ Two hooks with similar names do opposite jobs:
 * `rayetun_crm_capture_lead` is a **command**: you fire it to send a lead in.
 * `rayetun_crm_lead_captured` is an **event**: the CRM fires it after a lead is saved, with the contact ID, the lead data and the new deal ID (or 0).
 
-Other events you can listen to: `rayetun_crm_contact_created`, `rayetun_crm_contact_updated`, `rayetun_crm_contact_deleted`, `rayetun_crm_contacts_merged`, `rayetun_crm_deal_stage_changed`, `rayetun_crm_deal_deleted`, `rayetun_crm_activity_logged`, `rayetun_crm_activity_deleted` and `rayetun_crm_order_synced`.
+Other events you can listen to: `rayetun_crm_contact_created`, `rayetun_crm_contact_updated`, `rayetun_crm_contact_deleted`, `rayetun_crm_contacts_merged`, `rayetun_crm_tag_added`, `rayetun_crm_tag_removed`, `rayetun_crm_deal_stage_changed`, `rayetun_crm_deal_won`, `rayetun_crm_deal_lost`, `rayetun_crm_deal_deleted`, `rayetun_crm_task_completed`, `rayetun_crm_activity_logged`, `rayetun_crm_activity_deleted` and `rayetun_crm_order_synced`.
+
+To change a contact's tags from code, use `Rayetun_CRM_Contacts::add_tags( $contact_id, $names )` and `Rayetun_CRM_Contacts::remove_tags( $contact_id, $names )`. Both return the names that actually changed.
 
 == External Services ==
 

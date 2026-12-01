@@ -223,8 +223,9 @@ final class Rayetun_CRM_Tasks {
 	public static function update( $id, array $data ) {
 		global $wpdb;
 
-		$id = (int) $id;
-		if ( ! self::get( $id ) ) {
+		$id      = (int) $id;
+		$current = self::get( $id );
+		if ( ! $current ) {
 			return new WP_Error( 'rayetun_crm_task_not_found', __( 'Task not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
 		}
 
@@ -238,6 +239,22 @@ final class Rayetun_CRM_Tasks {
 
 		if ( $update ) {
 			$wpdb->update( Rayetun_CRM_DB::table( 'tasks' ), $update, array( 'id' => $id ), self::formats_for( $update ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		if ( isset( $update['status'] ) && 'complete' === $update['status'] && 'complete' !== $current['status'] ) {
+			/**
+			 * Fires when a task's status changes to complete.
+			 *
+			 * Fires once per change, from the task list checkbox, the task
+			 * form or `Rayetun_CRM_Tasks::update()`. Not fired for a task
+			 * created as complete, or when a complete task is saved again.
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param int   $id   Task ID.
+			 * @param array $task The task after the change, as returned by `Rayetun_CRM_Tasks::get()`.
+			 */
+			do_action( 'rayetun_crm_task_completed', $id, self::get( $id ) );
 		}
 
 		return true;

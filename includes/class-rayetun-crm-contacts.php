@@ -225,8 +225,12 @@ final class Rayetun_CRM_Contacts {
 
 		$id = (int) $wpdb->insert_id;
 
+		$tag_changes = array(
+			'added'   => array(),
+			'removed' => array(),
+		);
 		if ( isset( $data['tags'] ) && is_array( $data['tags'] ) ) {
-			self::set_tags( $id, $data['tags'] );
+			$tag_changes = self::set_tags( $id, $data['tags'] );
 		}
 
 		if ( isset( $data['custom'] ) && is_array( $data['custom'] ) ) {
@@ -242,6 +246,7 @@ final class Rayetun_CRM_Contacts {
 		 * @param array $fields Inserted, sanitised fields.
 		 */
 		do_action( 'rayetun_crm_contact_created', $id, $fields );
+		self::fire_tag_hooks( $id, $tag_changes['added'], $tag_changes['removed'] );
 
 		return $id;
 	}
@@ -313,8 +318,12 @@ final class Rayetun_CRM_Contacts {
 			$wpdb->update( Rayetun_CRM_DB::table( 'contacts' ), $update, array( 'id' => $id ), self::formats_for( $update ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		}
 
+		$tag_changes = array(
+			'added'   => array(),
+			'removed' => array(),
+		);
 		if ( isset( $data['tags'] ) && is_array( $data['tags'] ) ) {
-			self::set_tags( $id, $data['tags'] );
+			$tag_changes = self::set_tags( $id, $data['tags'] );
 		}
 
 		if ( isset( $data['custom'] ) && is_array( $data['custom'] ) ) {
@@ -331,6 +340,7 @@ final class Rayetun_CRM_Contacts {
 		 * @param array $previous Previous contact state.
 		 */
 		do_action( 'rayetun_crm_contact_updated', $id, $update, $current );
+		self::fire_tag_hooks( $id, $tag_changes['added'], $tag_changes['removed'] );
 
 		return true;
 	}
@@ -1376,72 +1386,204 @@ final class Rayetun_CRM_Contacts {
 	/**
 	 * Replaces a contact's tags, creating tag rows as needed.
 	 *
+	 * Only the difference is written, so tags the contact already has keep
+	 * their link. Returns what changed; the caller fires the tag hooks once
+	 * its own contact hook has run.
+	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Writes only the difference and returns it.
 	 *
 	 * @param int      $contact_id Contact ID.
 	 * @param string[] $tag_names  Tag names.
-	 * @return void
+	 * @return array{added:array<int,string>,removed:array<int,string>} Tag names keyed by tag ID.
 	 */
 	private static function set_tags( $contact_id, array $tag_names ) {
 		global $wpdb;
 
-		$tags_table = Rayetun_CRM_DB::table( 'tags' );
-		$rel_table  = Rayetun_CRM_DB::table( 'contact_tags' );
-
-		$wpdb->delete( $rel_table, array( 'contact_id' => $contact_id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rel_table = Rayetun_CRM_DB::table( 'contact_tags' );
+		$current   = wp_list_pluck( self::get_tags( $contact_id ), 'name', 'id' );
+		$wanted    = array();
 
 		foreach ( $tag_names as $name ) {
-			$name = sanitize_text_field( wp_unslash( $name ) );
-			if ( '' === $name ) {
-				continue;
+			$tag = self::tag_for_name( $name, true );
+			if ( $tag ) {
+				$wanted[ $tag['id'] ] = $tag['name'];
 			}
-
-			$slug   = sanitize_title( $name );
-			$tag_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE slug = %s', $tags_table, $slug ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-
-			if ( ! $tag_id ) {
-				$wpdb->insert( $tags_table, array( 'name' => $name, 'slug' => $slug ), array( '%s', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-				$tag_id = (int) $wpdb->insert_id;
-			}
-
-			$wpdb->insert( $rel_table, array( 'contact_id' => $contact_id, 'tag_id' => $tag_id ), array( '%d', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		}
+
+		$removed = array_diff_key( $current, $wanted );
+		$added   = array_diff_key( $wanted, $current );
+
+		foreach ( array_keys( $removed ) as $tag_id ) {
+			$wpdb->delete( $rel_table, array( 'contact_id' => (int) $contact_id, 'tag_id' => (int) $tag_id ), array( '%d', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		foreach ( array_keys( $added ) as $tag_id ) {
+			$wpdb->insert( $rel_table, array( 'contact_id' => (int) $contact_id, 'tag_id' => (int) $tag_id ), array( '%d', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		return array(
+			'added'   => $added,
+			'removed' => $removed,
+		);
 	}
 
 	/**
 	 * Adds tags to a contact without removing existing ones.
 	 *
+	 * Fires `rayetun_crm_tag_added` for each tag the contact didn't have.
+	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Fires `rayetun_crm_tag_added` and returns the added names.
 	 *
 	 * @param int      $contact_id Contact ID.
 	 * @param string[] $tag_names  Tag names to add.
-	 * @return void
+	 * @return string[] Names of the tags that were added.
 	 */
 	public static function add_tags( $contact_id, array $tag_names ) {
 		global $wpdb;
 
-		$tags_table = Rayetun_CRM_DB::table( 'tags' );
+		$contact_id = (int) $contact_id;
 		$rel_table  = Rayetun_CRM_DB::table( 'contact_tags' );
+		$current    = wp_list_pluck( self::get_tags( $contact_id ), 'name', 'id' );
+		$added      = array();
 
 		foreach ( $tag_names as $name ) {
-			$name = sanitize_text_field( wp_unslash( $name ) );
-			if ( '' === $name ) {
+			$tag = self::tag_for_name( $name, true );
+			if ( ! $tag || isset( $current[ $tag['id'] ] ) || isset( $added[ $tag['id'] ] ) ) {
 				continue;
 			}
 
-			$slug   = sanitize_title( $name );
-			$tag_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE slug = %s', $tags_table, $slug ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( false !== $wpdb->insert( $rel_table, array( 'contact_id' => $contact_id, 'tag_id' => $tag['id'] ), array( '%d', '%d' ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$added[ $tag['id'] ] = $tag['name'];
+			}
+		}
 
-			if ( ! $tag_id ) {
-				$wpdb->insert( $tags_table, array( 'name' => $name, 'slug' => $slug ), array( '%s', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-				$tag_id = (int) $wpdb->insert_id;
+		self::fire_tag_hooks( $contact_id, $added, array() );
+
+		return array_values( $added );
+	}
+
+	/**
+	 * Removes tags from a contact.
+	 *
+	 * Tags the contact doesn't have, or that don't exist, are ignored. The
+	 * tags themselves are kept for other contacts. Fires
+	 * `rayetun_crm_tag_removed` for each tag that was removed.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int      $contact_id Contact ID.
+	 * @param string[] $tag_names  Tag names to remove (matched by slug, so case doesn't matter).
+	 * @return string[] Names of the tags that were removed.
+	 */
+	public static function remove_tags( $contact_id, array $tag_names ) {
+		global $wpdb;
+
+		$contact_id = (int) $contact_id;
+		$rel_table  = Rayetun_CRM_DB::table( 'contact_tags' );
+		$current    = wp_list_pluck( self::get_tags( $contact_id ), 'name', 'id' );
+		$removed    = array();
+
+		foreach ( $tag_names as $name ) {
+			$tag = self::tag_for_name( $name, false );
+			if ( ! $tag || ! isset( $current[ $tag['id'] ] ) || isset( $removed[ $tag['id'] ] ) ) {
+				continue;
 			}
 
-			$exists = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE contact_id = %d AND tag_id = %d', $rel_table, (int) $contact_id, $tag_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-
-			if ( ! $exists ) {
-				$wpdb->insert( $rel_table, array( 'contact_id' => (int) $contact_id, 'tag_id' => $tag_id ), array( '%d', '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( $wpdb->delete( $rel_table, array( 'contact_id' => $contact_id, 'tag_id' => $tag['id'] ), array( '%d', '%d' ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$removed[ $tag['id'] ] = $tag['name'];
 			}
+		}
+
+		self::fire_tag_hooks( $contact_id, array(), $removed );
+
+		return array_values( $removed );
+	}
+
+	/**
+	 * Finds a tag by name (matched on its slug), optionally creating it.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $name   Tag name as typed.
+	 * @param bool   $create Create the tag when it doesn't exist.
+	 * @return array{id:int,name:string}|null The tag with its stored name, or null.
+	 */
+	private static function tag_for_name( $name, $create ) {
+		global $wpdb;
+
+		$name = sanitize_text_field( wp_unslash( (string) $name ) );
+		$slug = sanitize_title( $name );
+		if ( '' === $name || '' === $slug ) {
+			return null;
+		}
+
+		$table = Rayetun_CRM_DB::table( 'tags' );
+		$row   = $wpdb->get_row( $wpdb->prepare( 'SELECT id, name FROM %i WHERE slug = %s', $table, $slug ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		if ( $row ) {
+			return array(
+				'id'   => (int) $row->id,
+				'name' => $row->name,
+			);
+		}
+
+		if ( ! $create ) {
+			return null;
+		}
+
+		$wpdb->insert( $table, array( 'name' => $name, 'slug' => $slug ), array( '%s', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$id = (int) $wpdb->insert_id;
+
+		return $id ? array(
+			'id'   => $id,
+			'name' => $name,
+		) : null;
+	}
+
+	/**
+	 * Fires the tag hooks for a contact's tag changes.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int               $contact_id Contact ID.
+	 * @param array<int,string> $added      Added tag names keyed by tag ID.
+	 * @param array<int,string> $removed    Removed tag names keyed by tag ID.
+	 * @return void
+	 */
+	private static function fire_tag_hooks( $contact_id, array $added, array $removed ) {
+		foreach ( $removed as $tag_id => $tag_name ) {
+			/**
+			 * Fires after a tag is removed from a contact.
+			 *
+			 * Not fired when a contact is deleted or merged.
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param int    $contact_id Contact ID.
+			 * @param string $tag_name   Tag name.
+			 * @param int    $tag_id     Tag ID.
+			 */
+			do_action( 'rayetun_crm_tag_removed', (int) $contact_id, $tag_name, (int) $tag_id );
+		}
+
+		foreach ( $added as $tag_id => $tag_name ) {
+			/**
+			 * Fires after a tag is added to a contact.
+			 *
+			 * Fires only for a tag the contact didn't already have: from the
+			 * contact form, a bulk "Add tag", an import, lead capture,
+			 * WooCommerce or `Rayetun_CRM_Contacts::add_tags()`. Not fired
+			 * when tags move to the kept contact in a merge.
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param int    $contact_id Contact ID.
+			 * @param string $tag_name   Tag name, as stored.
+			 * @param int    $tag_id     Tag ID.
+			 */
+			do_action( 'rayetun_crm_tag_added', (int) $contact_id, $tag_name, (int) $tag_id );
 		}
 	}
 
