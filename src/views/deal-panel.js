@@ -1,10 +1,12 @@
 /**
- * Slide-over panel for creating and editing a deal.
+ * Slide-over panel for creating and editing a deal, with its activity log.
  */
 import { useState, useEffect } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { request } from '../lib/api';
 import useDialog from '../lib/use-dialog';
+import Timeline from './timeline';
+import LogActivity from './log-activity';
 
 function toForm( deal, stageId ) {
 	if ( ! deal ) {
@@ -38,11 +40,44 @@ export default function DealPanel( { deal, stageId, pipelineId, stages, contacts
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( null );
 	const dialogRef = useDialog( onClose );
+	const [ activities, setActivities ] = useState( [] );
+	const [ logOpen, setLogOpen ] = useState( false );
+	const [ deletingId, setDeletingId ] = useState( 0 );
 
 	useEffect( () => {
 		setForm( toForm( deal, stageId ) );
 		setError( null );
+		setLogOpen( false );
+		setActivities( [] );
+		if ( deal && deal.id ) {
+			request( `deals/${ deal.id }/activities`, 'GET' )
+				.then( ( items ) => setActivities( Array.isArray( items ) ? items : [] ) )
+				.catch( () => setActivities( [] ) );
+		}
 	}, [ deal, stageId ] );
+
+	// Logged entries also go on this contact's timeline (the deal's first contact).
+	const firstContact = deal && deal.contacts && deal.contacts[ 0 ] ? deal.contacts[ 0 ] : null;
+
+	const deleteEntry = async ( a ) => {
+		const msg = a.type === 'logged_activity' && a.data.task_id
+			? __( 'Delete this logged activity? Its follow-up task stays on your task list.', 'rayetun-crm' )
+			: __( 'Delete this entry? This cannot be undone.', 'rayetun-crm' );
+		// eslint-disable-next-line no-alert
+		if ( ! window.confirm( msg ) ) {
+			return;
+		}
+		setDeletingId( a.id );
+		setError( null );
+		try {
+			await request( `activities/${ a.id }`, 'DELETE' );
+			setActivities( ( prev ) => prev.filter( ( x ) => x.id !== a.id ) );
+		} catch ( err ) {
+			setError( err.message || __( 'Could not delete the entry.', 'rayetun-crm' ) );
+		} finally {
+			setDeletingId( 0 );
+		}
+	};
 
 	const set = ( key ) => ( e ) => setForm( ( p ) => ( { ...p, [ key ]: e.target.value } ) );
 
@@ -152,6 +187,24 @@ export default function DealPanel( { deal, stageId, pipelineId, stages, contacts
 						<span>{ __( 'Notes', 'rayetun-crm' ) }</span>
 						<textarea rows={ 4 } value={ form.description } onChange={ set( 'description' ) } />
 					</label>
+
+					{ ! isNew && (
+						<section className="rtcrm-dealactivity" aria-labelledby="rtcrm-deal-activity-title">
+							<div className="rtcrm-activity__bar">
+								<h3 id="rtcrm-deal-activity-title">{ __( 'Activity', 'rayetun-crm' ) }</h3>
+								{ canEdit && (
+									<button type="button" className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setLogOpen( true ) }>
+										{ __( '+ Log activity', 'rayetun-crm' ) }
+									</button>
+								) }
+							</div>
+							{ activities.length === 0 ? (
+								<p className="rtcrm-sub">{ __( 'Nothing logged on this deal yet.', 'rayetun-crm' ) }</p>
+							) : (
+								<Timeline items={ activities } onDelete={ canEdit ? deleteEntry : null } busyId={ deletingId } />
+							) }
+						</section>
+					) }
 				</div>
 
 				<footer className="rtcrm-slideover__foot">
@@ -171,6 +224,25 @@ export default function DealPanel( { deal, stageId, pipelineId, stages, contacts
 					) }
 				</footer>
 			</div>
+
+			{ logOpen && ! isNew && (
+				<LogActivity
+					path={ `deals/${ deal.id }/activities` }
+					targetName={ firstContact
+						? sprintf(
+							/* translators: 1: deal title, 2: contact name. */
+							__( '%1$s · also on %2$s’s timeline', 'rayetun-crm' ),
+							deal.title,
+							firstContact.name
+						)
+						: deal.title }
+					onClose={ () => setLogOpen( false ) }
+					onLogged={ ( res ) => {
+						setLogOpen( false );
+						setActivities( Array.isArray( res.items ) ? res.items : [] );
+					} }
+				/>
+			) }
 		</div>
 	);
 }

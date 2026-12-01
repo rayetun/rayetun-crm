@@ -167,12 +167,15 @@ final class Rayetun_CRM_DB {
 			created datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			updated datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			last_activity datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+			last_contacted datetime NULL DEFAULT NULL,
+			last_reply datetime NULL DEFAULT NULL,
 			PRIMARY KEY  (id),
 			UNIQUE KEY email (email),
 			KEY status (status),
 			KEY lead_score (lead_score),
 			KEY company_id (company_id),
-			KEY created (created)
+			KEY created (created),
+			KEY last_contacted (last_contacted)
 		) $charset;";
 
 		$statements[] = "CREATE TABLE {$p}companies (

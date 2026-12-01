@@ -448,6 +448,35 @@ final class Rayetun_CRM_Deals {
 	}
 
 	/**
+	 * Returns the deals a contact is linked to, newest first, as id/title pairs.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $contact_id Contact ID.
+	 * @return array[]
+	 */
+	public static function for_contact( $contact_id ) {
+		global $wpdb;
+
+		$rows = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			'SELECT d.id, d.title FROM %i dc INNER JOIN %i d ON d.id = dc.deal_id WHERE dc.contact_id = %d ORDER BY d.created DESC, d.id DESC LIMIT 50',
+			Rayetun_CRM_DB::table( 'deal_contacts' ),
+			Rayetun_CRM_DB::table( 'deals' ),
+			(int) $contact_id
+		) );
+
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			$out[] = array(
+				'id'    => (int) $row->id,
+				'title' => $row->title,
+			);
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Replaces a deal's linked contacts.
 	 *
 	 * @since 1.0.0
@@ -487,10 +516,15 @@ final class Rayetun_CRM_Deals {
 
 		$out = array();
 		foreach ( (array) $rows as $row ) {
-			$name  = trim( $row->first_name . ' ' . $row->last_name );
+			$name = trim( $row->first_name . ' ' . $row->last_name );
+			if ( '' === $name ) {
+				// Since 1.1.0 a contact may have no name and no email.
+				$contact = Rayetun_CRM_Contacts::get( (int) $row->id );
+				$name    = $contact ? $contact['full_name'] : '';
+			}
 			$out[] = array(
 				'id'   => (int) $row->id,
-				'name' => '' !== $name ? $name : $row->email,
+				'name' => $name,
 			);
 		}
 

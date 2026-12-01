@@ -912,3 +912,42 @@
 		scroll-behavior: auto !important;
 	}
 }
+
+/* Log activity (1.1.0) */
+.rtcrm-slideover--stacked { z-index: 100001; }
+.rtcrm-slideover--stacked > .rtcrm-slideover__backdrop { background: rgba( 17, 20, 32, 0.3 ); }
+.rtcrm-modal--log { width: 500px; margin: 0; }
+.rtcrm-modal--log .rtcrm-slideover__head .rtcrm-sub { margin-top: 2px; }
+
+.rtcrm-segmented { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+.rtcrm-segmented legend { font-size: 13px; font-weight: 600; color: var( --rtcrm-text ); margin-bottom: 6px; padding: 0; }
+.rtcrm-segmented__opt {
+	position: relative; display: inline-flex; align-items: center; gap: 6px;
+	margin: 0 6px 6px 0; padding: 7px 12px; cursor: pointer;
+	border: 1px solid var( --rtcrm-border ); border-radius: 8px;
+	background: var( --rtcrm-surface ); color: var( --rtcrm-text ); font-size: 13px;
+}
+.rtcrm-segmented__opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.rtcrm-segmented__opt.is-checked { border-color: var( --rtcrm-accent ); background: var( --rtcrm-accent-soft ); color: var( --rtcrm-accent ); font-weight: 600; }
+.rtcrm-segmented__opt:focus-within { outline: 2px solid var( --rtcrm-accent ); outline-offset: 2px; }
+
+.rtcrm-activity__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.rtcrm-activity__bar h3 { margin: 0; font-size: 14px; }
+.rtcrm-lastdates { display: flex; gap: 20px; margin: 0; }
+.rtcrm-lastdates dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var( --rtcrm-muted ); }
+.rtcrm-lastdates dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var( --rtcrm-text ); }
+.rtcrm-dealactivity { margin-top: 8px; padding-top: 16px; border-top: 1px solid var( --rtcrm-border ); }
+
+.rtcrm-chbadge {
+	display: inline-flex; align-items: center; gap: 5px; margin-bottom: 3px;
+	padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+	background: #eef2ff; color: #3730a3;
+}
+.rtcrm-chbadge--received { background: #ecfdf5; color: #065f46; }
+.rtcrm-chbadge--held { background: #fff7ed; color: #9a3412; }
+.rtcrm-chbadge__icon { font-size: 11px; font-weight: 700; }
+.rtcrm-chbadge__arrow { margin-left: 2px; }
+.rtcrm-tl--logged_activity .rtcrm-tl__dot { background: #0f766e; }
+.rtcrm-tl__del { flex: 0 0 auto; align-self: flex-start; width: 26px; height: 26px; font-size: 16px; opacity: 0.55; }
+.rtcrm-tl__del:hover,
+.rtcrm-tl__del:focus-visible { opacity: 1; }

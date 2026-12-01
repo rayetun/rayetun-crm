@@ -4,6 +4,7 @@
 import { useState, useEffect } from '@wordpress/element';
 import { __, sprintf, _n } from '@wordpress/i18n';
 import { request } from '../lib/api';
+import { CHANNELS, DIRECTIONS } from './timeline';
 
 function money( value, currency ) {
 	return `${ currency || '' }${ Number( value || 0 ).toLocaleString( undefined, { maximumFractionDigits: 0 } ) }`;
@@ -24,6 +25,22 @@ function activityText( a ) {
 	}
 	if ( a.type === 'email' ) {
 		return __( 'Email sent', 'rayetun-crm' );
+	}
+	if ( a.type === 'logged_activity' ) {
+		const channel = CHANNELS.find( ( c ) => c.value === a.data.channel );
+		const direction = DIRECTIONS.find( ( d ) => d.value === a.data.direction );
+		return sprintf(
+			/* translators: 1: channel, e.g. "LinkedIn", 2: direction, e.g. "Received". */
+			__( '%1$s · %2$s', 'rayetun-crm' ),
+			channel ? channel.label : __( 'Activity', 'rayetun-crm' ),
+			direction ? direction.short : ''
+		);
+	}
+	if ( a.type === 'merged' ) {
+		return __( 'Contacts merged', 'rayetun-crm' );
+	}
+	if ( a.type === 'order' ) {
+		return __( 'Order placed', 'rayetun-crm' );
 	}
 	return a.type;
 }

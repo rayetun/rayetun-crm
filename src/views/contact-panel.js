@@ -6,6 +6,8 @@ import { useState, useEffect, useRef } from '@wordpress/element';
 import { __, sprintf, _n } from '@wordpress/i18n';
 import { request, fetchCollection } from '../lib/api';
 import useDialog from '../lib/use-dialog';
+import Timeline from './timeline';
+import LogActivity from './log-activity';
 
 const STATUSES = [ 'lead', 'prospect', 'client', 'inactive', 'archived' ];
 
@@ -116,56 +118,6 @@ function cap( s ) {
 	return s ? s.charAt( 0 ).toUpperCase() + s.slice( 1 ) : s;
 }
 
-function activityText( a ) {
-	if ( a.type === 'note' ) {
-		return a.data.content || '';
-	}
-	if ( a.type === 'status_changed' ) {
-		return sprintf(
-			/* translators: 1: old status, 2: new status. */
-			__( 'Status changed from %1$s to %2$s', 'rayetun-crm' ),
-			cap( a.data.from ),
-			cap( a.data.to )
-		);
-	}
-	if ( a.type === 'created' ) {
-		return __( 'Contact created', 'rayetun-crm' );
-	}
-	if ( a.type === 'form_submission' ) {
-		const form = a.data.form || __( 'a form', 'rayetun-crm' );
-		const base = sprintf(
-			/* translators: %s: form name. */
-			__( 'Submitted %s', 'rayetun-crm' ),
-			form
-		);
-		return a.data.message ? `${ base }: “${ a.data.message }”` : base;
-	}
-	if ( a.type === 'email' ) {
-		const base = sprintf(
-			/* translators: %s: email subject. */
-			__( 'Emailed: %s', 'rayetun-crm' ),
-			a.data.subject || ''
-		);
-		return a.data.status === 'failed' ? `${ base } (${ __( 'failed', 'rayetun-crm' ) })` : base;
-	}
-	if ( a.type === 'merged' ) {
-		return sprintf(
-			/* translators: %s: name of the contact that was merged into this one. */
-			__( 'Merged from %s', 'rayetun-crm' ),
-			a.data.from_name || a.data.from_email || `#${ a.data.from_id }`
-		);
-	}
-	if ( a.type === 'order' ) {
-		return sprintf(
-			/* translators: 1: order number, 2: currency symbol, 3: total. */
-			__( 'Placed order #%1$s — %2$s%3$s', 'rayetun-crm' ),
-			a.data.number,
-			a.data.currency || '',
-			a.data.total
-		);
-	}
-	return a.type;
-}
 
 /**
  * Lists what a merge moves, e.g. "3 activities, 1 task, 2 deals".
@@ -189,7 +141,7 @@ function movesSummary( moves ) {
 	return parts.join( ', ' );
 }
 
-export default function ContactPanel( { contact, canEdit, canManage = false, canEmail = true, fields = [], onClose, onSaved, onDeleted, onOpenContact } ) {
+export default function ContactPanel( { contact, canEdit, canManage = false, canEmail = true, fields = [], onClose, onSaved, onDeleted, onOpenContact, onChanged } ) {
 	const isNew = ! contact || ! contact.id;
 	const dialogRef = useDialog( onClose );
 	const [ tab, setTab ] = useState( 'details' );
@@ -210,6 +162,13 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 	const [ loadingActivity, setLoadingActivity ] = useState( false );
 	const [ note, setNote ] = useState( '' );
 	const [ postingNote, setPostingNote ] = useState( false );
+	const [ logOpen, setLogOpen ] = useState( false );
+	const [ contactDeals, setContactDeals ] = useState( null );
+	const [ deletingId, setDeletingId ] = useState( 0 );
+	const [ dates, setDates ] = useState( {
+		last_contacted: contact ? contact.last_contacted : null,
+		last_reply: contact ? contact.last_reply : null,
+	} );
 
 	const [ templates, setTemplates ] = useState( [] );
 	const [ compose, setCompose ] = useState( false );
@@ -226,6 +185,12 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 		setDuplicateOf( null );
 		setMergeOffer( null );
 		setTab( 'details' );
+		setLogOpen( false );
+		setContactDeals( null );
+		setDates( {
+			last_contacted: contact ? contact.last_contacted : null,
+			last_reply: contact ? contact.last_reply : null,
+		} );
 		setWoo( null );
 		setSubStatus( contact && contact.email_status ? contact.email_status : 'subscribed' );
 		if ( contact && contact.id ) {
@@ -274,6 +239,11 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 	useEffect( () => {
 		if ( tab === 'activity' ) {
 			loadActivities();
+			if ( ! isNew && contactDeals === null ) {
+				request( `contacts/${ contact.id }/deals`, 'GET' )
+					.then( ( d ) => setContactDeals( Array.isArray( d ) ? d : [] ) )
+					.catch( () => setContactDeals( [] ) );
+			}
 			request( 'email-templates', 'GET' )
 				.then( ( tpls ) => setTemplates( Array.isArray( tpls ) ? tpls : [] ) )
 				.catch( () => setTemplates( [] ) );
@@ -461,6 +431,44 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 			setPostingNote( false );
 		}
 	};
+
+	const syncDates = ( c ) => {
+		if ( c ) {
+			setDates( { last_contacted: c.last_contacted, last_reply: c.last_reply } );
+		}
+		if ( onChanged ) {
+			onChanged();
+		}
+	};
+
+	const onLogged = ( res ) => {
+		setLogOpen( false );
+		loadActivities();
+		syncDates( res && res.contact );
+	};
+
+	const deleteEntry = async ( a ) => {
+		const msg = a.type === 'logged_activity' && a.data.task_id
+			? __( 'Delete this logged activity? Its follow-up task stays on your task list.', 'rayetun-crm' )
+			: __( 'Delete this entry? This cannot be undone.', 'rayetun-crm' );
+		// eslint-disable-next-line no-alert
+		if ( ! window.confirm( msg ) ) {
+			return;
+		}
+		setDeletingId( a.id );
+		setError( null );
+		try {
+			const res = await request( `activities/${ a.id }`, 'DELETE' );
+			setActivities( ( prev ) => prev.filter( ( x ) => x.id !== a.id ) );
+			syncDates( res && res.contact );
+		} catch ( err ) {
+			setError( err.message || __( 'Could not delete the entry.', 'rayetun-crm' ) );
+		} finally {
+			setDeletingId( 0 );
+		}
+	};
+
+	const shortDate = ( v ) => ( v ? v.slice( 0, 10 ) : '—' );
 
 	const tagsValue = Array.isArray( form.tags ) ? form.tags.join( ', ' ) : form.tags;
 
@@ -772,6 +780,23 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 
 					{ tab === 'activity' && (
 						<div className="rtcrm-activity">
+							<div className="rtcrm-activity__bar">
+								<dl className="rtcrm-lastdates">
+									<div>
+										<dt>{ __( 'Last contacted', 'rayetun-crm' ) }</dt>
+										<dd>{ shortDate( dates.last_contacted ) }</dd>
+									</div>
+									<div>
+										<dt>{ __( 'Last reply', 'rayetun-crm' ) }</dt>
+										<dd>{ shortDate( dates.last_reply ) }</dd>
+									</div>
+								</dl>
+								{ canEdit && (
+									<button type="button" className="rtcrm-btn rtcrm-btn--primary" onClick={ () => setLogOpen( true ) }>
+										{ __( '+ Log activity', 'rayetun-crm' ) }
+									</button>
+								) }
+							</div>
 							{ canEdit && canEmail && (
 								<div className="rtcrm-emailbox">
 									{ ! contact.email ? (
@@ -852,20 +877,7 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 								<p className="rtcrm-sub">{ __( 'No activity yet.', 'rayetun-crm' ) }</p>
 							) }
 
-							<ul className="rtcrm-timeline">
-								{ activities.map( ( a ) => (
-									<li key={ a.id } className={ `rtcrm-tl rtcrm-tl--${ a.type }` }>
-										<div className="rtcrm-tl__dot" />
-										<div className="rtcrm-tl__body">
-											<div className="rtcrm-tl__text">{ activityText( a ) }</div>
-											<div className="rtcrm-tl__meta">
-												{ a.author ? `${ a.author } · ` : '' }
-												{ ( a.created || '' ).replace( 'T', ' ' ).slice( 0, 16 ) }
-											</div>
-										</div>
-									</li>
-								) ) }
-							</ul>
+							<Timeline items={ activities } onDelete={ canEdit ? deleteEntry : null } busyId={ deletingId } />
 						</div>
 					) }
 				</div>
@@ -889,6 +901,16 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 					</footer>
 				) }
 			</div>
+
+			{ logOpen && ! isNew && (
+				<LogActivity
+					path={ `contacts/${ contact.id }/activities` }
+					targetName={ contact.full_name }
+					deals={ contactDeals || [] }
+					onClose={ () => setLogOpen( false ) }
+					onLogged={ onLogged }
+				/>
+			) }
 		</div>
 	);
 }

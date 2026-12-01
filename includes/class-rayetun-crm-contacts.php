@@ -38,7 +38,7 @@ final class Rayetun_CRM_Contacts {
 	 * @return string[]
 	 */
 	private static function sortable() {
-		return array( 'first_name', 'last_name', 'email', 'status', 'source', 'lead_score', 'created', 'last_activity' );
+		return array( 'first_name', 'last_name', 'email', 'status', 'source', 'lead_score', 'created', 'last_activity', 'last_contacted', 'last_reply' );
 	}
 
 	/**
@@ -53,6 +53,8 @@ final class Rayetun_CRM_Contacts {
 	 *     @type string $status        Restrict to a status.
 	 *     @type int    $tag_id        Restrict to contacts carrying this tag.
 	 *     @type bool   $missing_email Only contacts without an email address.
+	 *     @type int    $no_reply_days Only contacts last contacted at least this many days
+	 *                                 ago with no reply since. 0 = off.
 	 *     @type string $orderby  Column to sort by. Default 'created'.
 	 *     @type string $order    ASC or DESC. Default 'DESC'.
 	 *     @type int    $page     1-based page number. Default 1.
@@ -73,6 +75,7 @@ final class Rayetun_CRM_Contacts {
 			'status'        => '',
 			'tag_id'        => 0,
 			'missing_email' => false,
+			'no_reply_days' => 0,
 			'orderby'       => 'created',
 			'order'         => 'DESC',
 			'page'          => 1,
@@ -97,6 +100,12 @@ final class Rayetun_CRM_Contacts {
 
 		if ( ! empty( $args['missing_email'] ) ) {
 			$where[] = "( c.email IS NULL OR c.email = '' )";
+		}
+
+		$no_reply_days = min( 365, absint( $args['no_reply_days'] ) );
+		if ( $no_reply_days > 0 ) {
+			$where[]  = '( c.last_contacted IS NOT NULL AND c.last_contacted <= %s AND ( c.last_reply IS NULL OR c.last_reply < c.last_contacted ) )';
+			$params[] = gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) ) - $no_reply_days * DAY_IN_SECONDS );
 		}
 
 		$has_tag = $args['tag_id'] > 0;
@@ -423,7 +432,7 @@ final class Rayetun_CRM_Contacts {
 	public static function export_csv( array $args = array() ) {
 		$defs = Rayetun_CRM_Custom_Fields::definitions( 'contact' );
 
-		$headers = array( 'email', 'first_name', 'last_name', 'phone', 'company', 'website', 'linkedin', 'status', 'source', 'lead_score', 'star', 'tags', 'created' );
+		$headers = array( 'email', 'first_name', 'last_name', 'phone', 'company', 'website', 'linkedin', 'status', 'source', 'lead_score', 'star', 'tags', 'created', 'last_contacted', 'last_reply' );
 		foreach ( $defs as $def ) {
 			$headers[] = $def['label'];
 		}
@@ -453,6 +462,8 @@ final class Rayetun_CRM_Contacts {
 					$c['star'] ? '1' : '0',
 					$tags,
 					$c['created'],
+					(string) $c['last_contacted'],
+					(string) $c['last_reply'],
 				);
 
 				foreach ( $defs as $def ) {
@@ -1308,27 +1319,29 @@ final class Rayetun_CRM_Contacts {
 		$linkedin = isset( $row->linkedin ) ? (string) $row->linkedin : '';
 
 		return array(
-			'id'            => (int) $row->id,
-			'email'         => $email,
-			'first_name'    => $row->first_name,
-			'last_name'     => $row->last_name,
-			'full_name'     => self::display_name( $row, $email, $company, $linkedin ),
-			'phone'         => $row->phone,
-			'company_id'    => (int) $row->company_id,
-			'company'       => $company,
-			'website'       => $row->website,
-			'linkedin'      => $linkedin,
-			'status'        => $row->status,
-			'source'        => $row->source,
-			'lead_score'    => (int) $row->lead_score,
-			'heat'          => Rayetun_CRM_Scoring::heat( (int) $row->lead_score ),
-			'star'          => (bool) $row->star,
-			'email_status'  => isset( $row->email_status ) && $row->email_status ? $row->email_status : 'subscribed',
-			'tags'          => self::get_tags( $row->id ),
-			'custom'        => Rayetun_CRM_Custom_Fields::get_values( (int) $row->id ),
-			'created'       => $row->created,
-			'updated'       => $row->updated,
-			'last_activity' => $row->last_activity,
+			'id'             => (int) $row->id,
+			'email'          => $email,
+			'first_name'     => $row->first_name,
+			'last_name'      => $row->last_name,
+			'full_name'      => self::display_name( $row, $email, $company, $linkedin ),
+			'phone'          => $row->phone,
+			'company_id'     => (int) $row->company_id,
+			'company'        => $company,
+			'website'        => $row->website,
+			'linkedin'       => $linkedin,
+			'status'         => $row->status,
+			'source'         => $row->source,
+			'lead_score'     => (int) $row->lead_score,
+			'heat'           => Rayetun_CRM_Scoring::heat( (int) $row->lead_score ),
+			'star'           => (bool) $row->star,
+			'email_status'   => isset( $row->email_status ) && $row->email_status ? $row->email_status : 'subscribed',
+			'tags'           => self::get_tags( $row->id ),
+			'custom'         => Rayetun_CRM_Custom_Fields::get_values( (int) $row->id ),
+			'created'        => $row->created,
+			'updated'        => $row->updated,
+			'last_activity'  => $row->last_activity,
+			'last_contacted' => isset( $row->last_contacted ) ? $row->last_contacted : null,
+			'last_reply'     => isset( $row->last_reply ) ? $row->last_reply : null,
 		);
 	}
 }

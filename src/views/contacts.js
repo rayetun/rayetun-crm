@@ -17,8 +17,13 @@ const COLUMNS = [
 	{ key: 'source', label: __( 'Source', 'rayetun-crm' ), sortable: true },
 	{ key: 'lead_score', label: __( 'Score', 'rayetun-crm' ), sortable: true },
 	{ key: 'tags', label: __( 'Tags', 'rayetun-crm' ), sortable: false },
+	{ key: 'last_contacted', label: __( 'Last contacted', 'rayetun-crm' ), sortable: true },
+	{ key: 'last_reply', label: __( 'Last reply', 'rayetun-crm' ), sortable: true },
 	{ key: 'created', label: __( 'Added', 'rayetun-crm' ), sortable: true },
 ];
+
+// "No reply after N days": contacted at least this long ago, no reply since.
+const NO_REPLY_DAYS = 4;
 
 const STATUSES = [ 'lead', 'prospect', 'client', 'inactive', 'archived' ];
 const STATUS_FILTERS = [ '', ...STATUSES ];
@@ -47,6 +52,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 	const [ search, setSearch ] = useState( '' );
 	const [ status, setStatus ] = useState( '' );
 	const [ missingEmail, setMissingEmail ] = useState( false );
+	const [ noReplyDays, setNoReplyDays ] = useState( 0 );
 	const [ orderby, setOrderby ] = useState( 'created' );
 	const [ order, setOrder ] = useState( 'desc' );
 	const [ page, setPage ] = useState( 1 );
@@ -86,6 +92,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 		setSearch( v.filters.search || '' );
 		setStatus( v.filters.status || '' );
 		setMissingEmail( !! v.filters.missing_email );
+		setNoReplyDays( parseInt( v.filters.no_reply_days, 10 ) || 0 );
 		setOrderby( v.filters.orderby || 'created' );
 		setOrder( v.filters.order || 'desc' );
 		setPage( 1 );
@@ -96,6 +103,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 		setSearch( '' );
 		setStatus( '' );
 		setMissingEmail( false );
+		setNoReplyDays( 0 );
 		setOrderby( 'created' );
 		setOrder( 'desc' );
 		setPage( 1 );
@@ -108,7 +116,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 			return;
 		}
 		try {
-			await request( 'views', 'POST', { name, filters: { search, status, missing_email: missingEmail, orderby, order } } );
+			await request( 'views', 'POST', { name, filters: { search, status, missing_email: missingEmail, no_reply_days: noReplyDays, orderby, order } } );
 			loadViews();
 		} catch ( err ) {
 			setError( err.message || __( 'Could not save the view.', 'rayetun-crm' ) );
@@ -132,9 +140,14 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 		}
 	};
 
+	const filterArgs = {
+		...( missingEmail ? { missing_email: 1 } : {} ),
+		...( noReplyDays ? { no_reply_days: noReplyDays } : {} ),
+	};
+
 	const load = useCallback( () => {
 		setLoading( true );
-		fetchCollection( 'contacts', { search, status, ...( missingEmail ? { missing_email: 1 } : {} ), orderby, order, page, per_page: PER_PAGE } )
+		fetchCollection( 'contacts', { search, status, ...filterArgs, orderby, order, page, per_page: PER_PAGE } )
 			.then( ( res ) => {
 				setItems( res.items );
 				setTotal( res.total );
@@ -142,7 +155,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 			} )
 			.catch( ( err ) => setError( err.message || __( 'Failed to load contacts.', 'rayetun-crm' ) ) )
 			.finally( () => setLoading( false ) );
-	}, [ search, status, missingEmail, orderby, order, page ] );
+	}, [ search, status, missingEmail, noReplyDays, orderby, order, page ] );
 
 	useEffect( () => {
 		const t = setTimeout( load, search ? 300 : 0 );
@@ -205,7 +218,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 		setExporting( true );
 		setError( null );
 		try {
-			const path = addQueryArgs( 'contacts/export', { search, status, ...( missingEmail ? { missing_email: 1 } : {} ) } );
+			const path = addQueryArgs( 'contacts/export', { search, status, ...filterArgs } );
 			const { filename, csv } = await request( path, 'GET' );
 			const blob = new Blob( [ csv ], { type: 'text/csv;charset=utf-8' } );
 			const url = URL.createObjectURL( blob );
@@ -281,6 +294,18 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 					onClick={ () => { setMissingEmail( ! missingEmail ); setActiveView( '' ); setPage( 1 ); } }
 				>
 					{ __( 'Missing email', 'rayetun-crm' ) }
+				</button>
+				<button
+					type="button"
+					className="rtcrm-filterchip"
+					aria-pressed={ noReplyDays > 0 }
+					onClick={ () => { setNoReplyDays( noReplyDays ? 0 : NO_REPLY_DAYS ); setActiveView( '' ); setPage( 1 ); } }
+				>
+					{ sprintf(
+						/* translators: %d: number of days. */
+						_n( 'No reply after %d day', 'No reply after %d days', NO_REPLY_DAYS, 'rayetun-crm' ),
+						NO_REPLY_DAYS
+					) }
 				</button>
 				<div className="rtcrm-spacer" />
 				<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ doExport } disabled={ exporting }>
@@ -409,6 +434,8 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 										{ c.tags.map( ( t ) => <span key={ t.id } className="rtcrm-tag">{ t.name }</span> ) }
 									</div>
 								</td>
+								<td>{ c.last_contacted ? c.last_contacted.slice( 0, 10 ) : '—' }</td>
+								<td>{ c.last_reply ? c.last_reply.slice( 0, 10 ) : '—' }</td>
 								<td>{ ( c.created || '' ).slice( 0, 10 ) }</td>
 							</tr>
 						) ) }
@@ -441,6 +468,7 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 					onSaved={ onSaved }
 					onDeleted={ onDeleted }
 					onOpenContact={ ( c ) => setPanel( { contact: c } ) }
+					onChanged={ load }
 				/>
 			) }
 

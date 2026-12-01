@@ -115,9 +115,36 @@ final class Rayetun_CRM_Rest_Contacts {
 			$this->namespace,
 			'/contacts/(?P<id>\d+)/activities',
 			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_activities' ),
+					'permission_callback' => array( $this, 'can_view' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'log_activity' ),
+					'permission_callback' => array( $this, 'can_edit' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/contacts/(?P<id>\d+)/deals',
+			array(
 				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'get_activities' ),
+				'callback'            => array( $this, 'get_deals' ),
 				'permission_callback' => array( $this, 'can_view' ),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/activities/(?P<id>\d+)',
+			array(
+				'methods'             => WP_REST_Server::DELETABLE,
+				'callback'            => array( $this, 'delete_activity' ),
+				'permission_callback' => array( $this, 'can_edit' ),
 			)
 		);
 
@@ -262,6 +289,7 @@ final class Rayetun_CRM_Rest_Contacts {
 				'status'        => (string) $request['status'],
 				'tag_id'        => (int) $request['tag_id'],
 				'missing_email' => (bool) $request['missing_email'],
+				'no_reply_days' => (int) $request['no_reply_days'],
 			)
 		);
 
@@ -351,6 +379,80 @@ final class Rayetun_CRM_Rest_Contacts {
 	}
 
 	/**
+	 * POST /contacts/{id}/activities: logs an activity done outside WordPress.
+	 *
+	 * Body: channel, direction, summary, occurred_at, deal_id, and
+	 * follow_up_days or follow_up_date.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function log_activity( WP_REST_Request $request ) {
+		$id   = (int) $request['id'];
+		$body = (array) $request->get_json_params();
+
+		$result = Rayetun_CRM_Activities::log_external( $id, isset( $body['deal_id'] ) ? absint( $body['deal_id'] ) : 0, $body );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$response = rest_ensure_response(
+			array(
+				'activity_id' => $result['activity_id'],
+				'task'        => $result['task_id'] ? Rayetun_CRM_Tasks::get( $result['task_id'] ) : null,
+				'contact'     => Rayetun_CRM_Contacts::get( $id ),
+			)
+		);
+		$response->set_status( 201 );
+
+		return $response;
+	}
+
+	/**
+	 * GET /contacts/{id}/deals: the deals a contact is linked to.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_deals( WP_REST_Request $request ) {
+		$id = (int) $request['id'];
+
+		if ( ! Rayetun_CRM_Contacts::get( $id ) ) {
+			return new WP_Error( 'rayetun_crm_not_found', __( 'Contact not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
+		}
+
+		return rest_ensure_response( Rayetun_CRM_Deals::for_contact( $id ) );
+	}
+
+	/**
+	 * DELETE /activities/{id}: deletes a note or a logged activity.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function delete_activity( WP_REST_Request $request ) {
+		$row    = Rayetun_CRM_Activities::get_row( (int) $request['id'] );
+		$result = Rayetun_CRM_Activities::delete( (int) $request['id'] );
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response(
+			array(
+				'deleted' => true,
+				'contact' => $row && (int) $row->contact_id ? Rayetun_CRM_Contacts::get( (int) $row->contact_id ) : null,
+			)
+		);
+	}
+
+	/**
 	 * POST /contacts/{id}/notes.
 	 *
 	 * @since 1.0.0
@@ -425,6 +527,7 @@ final class Rayetun_CRM_Rest_Contacts {
 			'status'   => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_key' ),
 			'tag_id'   => array( 'type' => 'integer', 'sanitize_callback' => 'absint' ),
 			'missing_email' => array( 'type' => 'boolean', 'default' => false ),
+			'no_reply_days' => array( 'type' => 'integer', 'default' => 0, 'minimum' => 0, 'maximum' => 365, 'sanitize_callback' => 'absint' ),
 			'orderby'  => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_key' ),
 			'order'    => array( 'type' => 'string', 'enum' => array( 'asc', 'desc', 'ASC', 'DESC' ) ),
 			'page'     => array( 'type' => 'integer', 'default' => 1, 'sanitize_callback' => 'absint' ),
@@ -447,6 +550,7 @@ final class Rayetun_CRM_Rest_Contacts {
 				'status'   => (string) $request['status'],
 				'tag_id'   => (int) $request['tag_id'],
 				'missing_email' => (bool) $request['missing_email'],
+				'no_reply_days' => (int) $request['no_reply_days'],
 				'orderby'  => (string) $request['orderby'],
 				'order'    => (string) $request['order'],
 				'page'     => max( 1, (int) $request['page'] ),
