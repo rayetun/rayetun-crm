@@ -113,6 +113,66 @@ final class Rayetun_CRM_DB {
 		}
 
 		$wpdb->query( $wpdb->prepare( "UPDATE %i SET email = NULL WHERE email = ''", $contacts ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// 1.1.0: deal stage history starts now. Runs once (the option marks it).
+		if ( false === get_option( 'rayetun_crm_stage_history_since' ) ) {
+			self::backfill_stage_history();
+		}
+	}
+
+	/**
+	 * Gives every existing deal one stage-history entry for its current stage.
+	 *
+	 * Deals from before 1.1.0 have no history, so the funnel report would be
+	 * empty. Only the current stage is known: a deal that is now Lost gets just
+	 * the Lost entry. Entries are dated when the deal entered that stage and
+	 * marked `backfilled`. Deals that already have history are skipped, and
+	 * the option `rayetun_crm_stage_history_since` records when real history
+	 * began, so the report can say which deals are approximate.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	private static function backfill_stage_history() {
+		global $wpdb;
+
+		$activities = self::table( 'activities' );
+
+		$rows = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			"SELECT d.id, d.stage_id, d.stage_since, d.created, s.name FROM %i d LEFT JOIN %i s ON s.id = d.stage_id
+			WHERE NOT EXISTS ( SELECT 1 FROM %i a WHERE a.deal_id = d.id AND a.type = 'deal_stage' )",
+			self::table( 'deals' ),
+			self::table( 'stages' ),
+			$activities
+		) );
+
+		foreach ( (array) $rows as $row ) {
+			$when = ( $row->stage_since && '0000-00-00 00:00:00' !== $row->stage_since ) ? $row->stage_since : $row->created;
+
+			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$activities,
+				array(
+					'contact_id' => 0,
+					'deal_id'    => (int) $row->id,
+					'type'       => 'deal_stage',
+					'data'       => wp_json_encode(
+						array(
+							'from_stage' => 0,
+							'to_stage'   => (int) $row->stage_id,
+							'from_name'  => '',
+							'to_name'    => (string) $row->name,
+							'backfilled' => true,
+						)
+					),
+					'user_id'    => 0,
+					'created'    => $when,
+				),
+				array( '%d', '%d', '%s', '%s', '%d', '%s' )
+			);
+		}
+
+		add_option( 'rayetun_crm_stage_history_since', current_time( 'mysql' ), '', false );
 	}
 
 	/**

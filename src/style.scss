@@ -716,6 +716,30 @@
 .rtcrm-funnel__fill { display: inline-block; height: 24px; line-height: 24px; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; padding: 0 8px; min-width: 20px; box-sizing: border-box; }
 .rtcrm-winrate { margin-top: 12px; font-weight: 600; }
 
+/* Funnel report (stage history) */
+.rtcrm-funnel-intro { margin: 0 0 14px; max-width: 760px; }
+.rtcrm-funnel-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 8px; }
+.rtcrm-funnel-controls .rtcrm-field { margin-bottom: 8px; min-width: 150px; }
+.rtcrm-funnel-controls .rtcrm-field select,
+.rtcrm-funnel-controls .rtcrm-field input { width: 100%; }
+.rtcrm-funnel-clear { margin-bottom: 8px; }
+.rtcrm-funnel-body.is-loading { opacity: .55; transition: opacity .15s; }
+.rtcrm-funnel-tablewrap { overflow-x: auto; margin-top: 14px; }
+.rtcrm-funnel-table { min-width: 100%; width: auto; }
+.rtcrm-funnel-table thead th,
+.rtcrm-funnel-table tbody td { text-align: right; white-space: nowrap; }
+.rtcrm-funnel-table thead th:first-child,
+.rtcrm-funnel-table tbody th { text-align: left; font-weight: 600; padding: 10px 16px; white-space: nowrap; }
+.rtcrm-funnel-table tbody td { padding: 10px 16px; font-weight: 600; }
+.rtcrm-funnel-table tbody tr + tr th { border-top: 0; }
+.rtcrm-funnel-table tbody th { border-bottom: 1px solid var( --rtcrm-border ); }
+.rtcrm-funnel-table__deals th,
+.rtcrm-funnel-table__deals td { background: var( --rtcrm-canvas ); }
+.rtcrm-funnel-table__won td { color: #16a34a; }
+.rtcrm-funnel-table__lost td { color: #dc2626; }
+.rtcrm-funnel-rate { display: inline-block; min-width: 42px; margin-left: 8px; font-size: 12px; font-weight: 500; color: var( --rtcrm-muted ); }
+.rtcrm-funnel-note { margin: 10px 0 0; }
+
 /* WooCommerce purchases (contact panel) */
 .rtcrm-tl--order .rtcrm-tl__dot { background: #16a34a; }
 .rtcrm-purchases__summary { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 0 10px; }

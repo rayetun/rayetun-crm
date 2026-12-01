@@ -1,14 +1,15 @@
 /**
- * Reports — contacts over time, lead sources, and pipeline conversion, each
- * exportable to CSV.
+ * Reports: the stage-history funnel, contacts over time, lead sources and
+ * deals per stage, each exportable to CSV.
  */
 import { useState, useEffect } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { request } from '../lib/api';
 import { LineChart, DonutChart } from '../lib/charts';
 import { downloadCSV } from '../lib/csv';
+import FunnelReport from './funnel-report';
 
-export default function Reports() {
+export default function Reports( { canDeals } ) {
 	const [ period, setPeriod ] = useState( 'week' );
 	const [ overTime, setOverTime ] = useState( null );
 	const [ sources, setSources ] = useState( null );
@@ -45,6 +46,8 @@ export default function Reports() {
 		<div className="rtcrm-reports">
 			{ error && <div className="rtcrm-inline-error">{ error }</div> }
 
+			{ canDeals && <FunnelReport /> }
+
 			<div className="rtcrm-card">
 				<div className="rtcrm-report__head">
 					<h3 className="rtcrm-card__h">{ __( 'Contacts added over time', 'rayetun-crm' ) }</h3>
@@ -70,7 +73,7 @@ export default function Reports() {
 
 				<div className="rtcrm-card">
 					<div className="rtcrm-report__head">
-						<h3 className="rtcrm-card__h">{ __( 'Pipeline conversion', 'rayetun-crm' ) }</h3>
+						<h3 className="rtcrm-card__h">{ __( 'Deals per stage now', 'rayetun-crm' ) }</h3>
 						<div className="rtcrm-spacer" />
 						<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ exportPipeline } disabled={ ! pipeline }>{ __( 'Export CSV', 'rayetun-crm' ) }</button>
 					</div>

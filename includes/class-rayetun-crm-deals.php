@@ -3,8 +3,9 @@
  * Deals model.
  *
  * Deals live in a pipeline stage and can be linked to contacts. Moving a deal
- * records a fresh "stage since" timestamp (used for the days-in-stage badge)
- * and fires an action for automation add-ons.
+ * records a fresh "stage since" timestamp (used for the days-in-stage badge),
+ * logs a `deal_stage` history entry (used by the funnel report) and fires an
+ * action for automation add-ons.
  *
  * @package Rayetun\CRM
  */
@@ -196,6 +197,12 @@ final class Rayetun_CRM_Deals {
 
 		$id = (int) $wpdb->insert_id;
 
+		if ( ! $id ) {
+			return new WP_Error( 'rayetun_crm_deal_not_saved', __( 'Could not save the deal.', 'rayetun-crm' ), array( 'status' => 500 ) );
+		}
+
+		self::record_stage( $id, 0, (int) $fields['stage_id'], $now );
+
 		if ( isset( $data['contact_ids'] ) && is_array( $data['contact_ids'] ) ) {
 			self::set_contacts( $id, $data['contact_ids'] );
 		}
@@ -233,11 +240,15 @@ final class Rayetun_CRM_Deals {
 		}
 
 		// A stage change via update also resets the stage timer.
-		if ( isset( $update['stage_id'] ) && (int) $update['stage_id'] !== (int) $current['stage_id'] ) {
-			if ( ! Rayetun_CRM_Pipelines::stage_in_pipeline( $update['stage_id'], $current['pipeline_id'] ) ) {
+		$moved = false;
+		if ( isset( $update['stage_id'] ) ) {
+			if ( (int) $update['stage_id'] === (int) $current['stage_id'] ) {
+				unset( $update['stage_id'] );
+			} elseif ( ! Rayetun_CRM_Pipelines::stage_in_pipeline( $update['stage_id'], $current['pipeline_id'] ) ) {
 				unset( $update['stage_id'] );
 			} else {
 				$update['stage_since'] = current_time( 'mysql' );
+				$moved                 = true;
 			}
 		}
 
@@ -251,6 +262,14 @@ final class Rayetun_CRM_Deals {
 
 		if ( isset( $data['contact_ids'] ) && is_array( $data['contact_ids'] ) ) {
 			self::set_contacts( $id, $data['contact_ids'] );
+		}
+
+		// Changing the stage in the edit form is a move like a drag on the board.
+		if ( $moved ) {
+			self::record_stage( $id, (int) $current['stage_id'], (int) $update['stage_id'], $update['stage_since'] );
+
+			/** This action is documented in includes/class-rayetun-crm-deals.php */
+			do_action( 'rayetun_crm_deal_stage_changed', $id, (int) $update['stage_id'], (int) $current['stage_id'] );
 		}
 
 		return true;
@@ -278,18 +297,30 @@ final class Rayetun_CRM_Deals {
 			return new WP_Error( 'rayetun_crm_bad_stage', __( 'That stage is not in this pipeline.', 'rayetun-crm' ), array( 'status' => 400 ) );
 		}
 
+		// Dropping a deal back into its own column is not a move: keep the
+		// stage timer and don't add a history entry.
+		if ( (int) $deal['stage_id'] === $stage_id ) {
+			return true;
+		}
+
+		$now = current_time( 'mysql' );
+
 		$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			Rayetun_CRM_DB::table( 'deals' ),
-			array( 'stage_id' => $stage_id, 'stage_since' => current_time( 'mysql' ), 'updated' => current_time( 'mysql' ) ),
+			array( 'stage_id' => $stage_id, 'stage_since' => $now, 'updated' => $now ),
 			array( 'id' => (int) $id ),
 			array( '%d', '%s', '%s' ),
 			array( '%d' )
 		);
 
+		self::record_stage( (int) $id, (int) $deal['stage_id'], $stage_id, $now );
+
 		/**
-		 * Fires when a deal moves to a new stage.
+		 * Fires when a deal moves to a new stage, from the board or the
+		 * deal's edit form.
 		 *
 		 * @since 1.0.0
+		 * @since 1.1.0 Also fires when the stage is changed in the edit form.
 		 *
 		 * @param int $id        Deal ID.
 		 * @param int $stage_id  New stage ID.
@@ -369,6 +400,50 @@ final class Rayetun_CRM_Deals {
 		do_action( 'rayetun_crm_deal_deleted', $id, $deal );
 
 		return true;
+	}
+
+	/**
+	 * Logs a stage change in the deal's history.
+	 *
+	 * Stored as a `deal_stage` activity with `contact_id = 0`, so it belongs
+	 * to the deal only (it is removed with the deal and never shows on a
+	 * contact's timeline). Stage names are copied in, so the entry still
+	 * reads well after a stage is renamed or deleted.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int    $deal_id Deal ID.
+	 * @param int    $from    Previous stage ID, or 0 for a new deal.
+	 * @param int    $to      New stage ID.
+	 * @param string $when    Local 'Y-m-d H:i:s'. Default now.
+	 * @return int Activity ID.
+	 */
+	private static function record_stage( $deal_id, $from, $to, $when = '' ) {
+		global $wpdb;
+
+		$names = array();
+		$rows  = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			'SELECT id, name FROM %i WHERE id IN ( %d, %d )',
+			Rayetun_CRM_DB::table( 'stages' ),
+			(int) $from,
+			(int) $to
+		) );
+		foreach ( (array) $rows as $row ) {
+			$names[ (int) $row->id ] = $row->name;
+		}
+
+		return Rayetun_CRM_Activities::log(
+			0,
+			'deal_stage',
+			array(
+				'from_stage' => (int) $from,
+				'to_stage'   => (int) $to,
+				'from_name'  => isset( $names[ (int) $from ] ) ? $names[ (int) $from ] : '',
+				'to_name'    => isset( $names[ (int) $to ] ) ? $names[ (int) $to ] : '',
+			),
+			(int) $deal_id,
+			$when
+		);
 	}
 
 	/**

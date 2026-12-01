@@ -73,6 +73,28 @@ export function activityText( a ) {
 			a.data.from_name || a.data.from_email || `#${ a.data.from_id }`
 		);
 	}
+	if ( a.type === 'deal_stage' ) {
+		const to = a.data.to_name || __( 'a deleted stage', 'rayetun-crm' );
+		if ( ! a.data.from_stage ) {
+			return a.data.backfilled
+				? sprintf(
+					/* translators: %s: stage name. */
+					__( 'In %s when stage history began', 'rayetun-crm' ),
+					to
+				)
+				: sprintf(
+					/* translators: %s: stage name. */
+					__( 'Deal created in %s', 'rayetun-crm' ),
+					to
+				);
+		}
+		return sprintf(
+			/* translators: 1: previous stage, 2: new stage. */
+			__( 'Moved from %1$s to %2$s', 'rayetun-crm' ),
+			a.data.from_name || __( 'a deleted stage', 'rayetun-crm' ),
+			to
+		);
+	}
 	if ( a.type === 'order' ) {
 		return sprintf(
 			/* translators: 1: order number, 2: currency symbol, 3: total. */

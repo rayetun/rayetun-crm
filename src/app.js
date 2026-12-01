@@ -148,7 +148,7 @@ export default function App() {
 						) }
 
 						{ boot && view === 'reports' && (
-							<Reports />
+							<Reports canDeals={ !! modules.pipeline } />
 						) }
 					</div>
 			</main>

@@ -94,3 +94,45 @@ export function DonutChart( { data } ) {
 		</div>
 	);
 }
+
+/**
+ * Horizontal funnel: one bar per stage with its count and the conversion
+ * from the previous stage.
+ *
+ * @param {Object} props       Props.
+ * @param {Array}  props.steps [{ name, color, count, rate }] (rate null for the first).
+ * @return {JSX.Element} Chart.
+ */
+export function FunnelChart( { steps } ) {
+	const w = 640;
+	const row = 30;
+	const labelW = 150;
+	const valueW = 110;
+	const h = steps.length * row + 4;
+	const max = Math.max( 1, ...steps.map( ( s ) => s.count ) );
+	const track = w - labelW - valueW;
+	const short = ( s ) => ( s.length > 22 ? `${ s.slice( 0, 21 ) }…` : s );
+
+	return (
+		<div className="rtcrm-chart">
+			<svg viewBox={ `0 0 ${ w } ${ h }` } width="100%" role="img" aria-label={ __( 'Funnel: deals that reached each stage', 'rayetun-crm' ) }>
+				{ steps.map( ( s, i ) => {
+					const y = i * row + 2;
+					const bw = s.count > 0 ? Math.max( 3, ( s.count / max ) * track ) : 0;
+					return (
+						<g key={ i }>
+							<title>{ `${ s.name }: ${ s.count }` }</title>
+							<text x={ labelW - 10 } y={ y + 17 } textAnchor="end" fontSize="12" fill="#6b7280">{ short( s.name ) }</text>
+							<rect x={ labelW } y={ y + 3 } width={ track } height={ row - 8 } rx="5" fill="#eef0f6" />
+							{ bw > 0 && <rect x={ labelW } y={ y + 3 } width={ bw } height={ row - 8 } rx="5" fill={ s.color || PALETTE[ i % PALETTE.length ] } /> }
+							<text x={ labelW + track + 10 } y={ y + 17 } fontSize="12" fontWeight="700" fill="#111827">{ s.count }</text>
+							{ s.rate !== null && (
+								<text x={ w - 4 } y={ y + 17 } textAnchor="end" fontSize="11" fill="#6b7280">{ `${ s.rate }%` }</text>
+							) }
+						</g>
+					);
+				} ) }
+			</svg>
+		</div>
+	);
+}
