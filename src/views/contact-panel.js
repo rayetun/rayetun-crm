@@ -684,14 +684,17 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 										{ similar.map( ( s ) => (
 											<li key={ s.id }>
 												<span>
-													{ sprintf(
-														s.match === 'website'
+													{ s.match === 'website'
+														? sprintf(
 															/* translators: %s: contact name. */
-															? __( 'Same website as %s', 'rayetun-crm' )
+															__( 'Same website as %s', 'rayetun-crm' ),
+															s.full_name
+														)
+														: sprintf(
 															/* translators: %s: contact name. */
-															: __( 'Same company as %s', 'rayetun-crm' ),
-														s.full_name
-													) }
+															__( 'Same company as %s', 'rayetun-crm' ),
+															s.full_name
+														) }
 												</span>
 												{ onOpenContact && (
 													<button type="button" className="rtcrm-linkbtn" onClick={ () => onOpenContact( s ) }>

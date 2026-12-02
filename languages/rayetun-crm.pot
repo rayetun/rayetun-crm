@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: RayEtun CRM – Sales Pipeline & Lead Management 1.0.0\n"
+"Project-Id-Version: RayEtun CRM – Sales Pipeline & Lead Management 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/rayetun-crm\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-13T19:49:45+00:00\n"
+"POT-Creation-Date: 2026-12-01T14:31:46+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rayetun-crm\n"
@@ -43,7 +43,81 @@ msgstr ""
 msgid "RayEtun CRM requires JavaScript to be enabled."
 msgstr ""
 
+#: includes/class-rayetun-crm-activities.php:129
+#: includes/class-rayetun-crm-contacts.php:270
+#: includes/class-rayetun-crm-contacts.php:369
+#: includes/class-rayetun-crm-contacts.php:1063
+#: includes/class-rayetun-crm-email.php:205
+#: includes/rest/class-rayetun-crm-rest-contacts.php:270
+#: includes/rest/class-rayetun-crm-rest-contacts.php:377
+#: includes/rest/class-rayetun-crm-rest-contacts.php:433
+#: includes/rest/class-rayetun-crm-rest-contacts.php:475
+#: includes/rest/class-rayetun-crm-rest-contacts.php:589
+msgid "Contact not found."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:132
+#: includes/class-rayetun-crm-deals.php:229
+#: includes/class-rayetun-crm-deals.php:289
+#: includes/class-rayetun-crm-deals.php:339
+#: includes/rest/class-rayetun-crm-rest-pipeline.php:152
+#: includes/rest/class-rayetun-crm-rest-pipeline.php:175
+#: includes/rest/class-rayetun-crm-rest-pipeline.php:330
+msgid "Deal not found."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:135
+msgid "Choose a contact or a deal for this activity."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:140
+msgid "Choose a channel."
+msgstr ""
+
 #: includes/class-rayetun-crm-activities.php:145
+msgid "Choose whether you sent it, received it, or held a call."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:156
+msgid "Enter a valid date and time."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:160
+msgid "The date can’t be in the future. Use “Follow up in” to plan the next step."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:168
+msgid "Enter a valid follow-up date."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:174
+msgid "Follow up in 1 to 365 days."
+msgstr ""
+
+#. translators: %s: contact or deal name.
+#: includes/class-rayetun-crm-activities.php:195
+#, php-format
+msgid "Follow up: %s"
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:209
+#: src/views/log-activity.js:111
+msgid "Could not log the activity."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:265
+msgid "Activity not found."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:269
+msgid "Automatic timeline entries can’t be deleted."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:273
+msgid "Only an administrator can delete someone else’s entry."
+msgstr ""
+
+#: includes/class-rayetun-crm-activities.php:497
 msgid "A note cannot be empty."
 msgstr ""
 
@@ -65,42 +139,92 @@ msgstr ""
 msgid "Viewer"
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:179
-msgid "A contact email is required."
-msgstr ""
-
-#: includes/class-rayetun-crm-contacts.php:183
-#: includes/class-rayetun-crm-contacts.php:243
-msgid "A contact with this email already exists."
-msgstr ""
-
-#: includes/class-rayetun-crm-contacts.php:195
+#: includes/class-rayetun-crm-contacts.php:223
 msgid "Could not create the contact."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:237
-#: includes/class-rayetun-crm-contacts.php:296
-#: includes/rest/class-rayetun-crm-rest-contacts.php:157
-#: includes/rest/class-rayetun-crm-rest-contacts.php:254
-#: includes/rest/class-rayetun-crm-rest-contacts.php:278
-#: includes/rest/class-rayetun-crm-rest-contacts.php:388
-msgid "Contact not found."
+#: includes/class-rayetun-crm-contacts.php:379
+msgid "Could not delete the contact. Nothing was changed."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:490
+#: includes/class-rayetun-crm-contacts.php:565
+msgid "The row could not be read."
+msgstr ""
+
+#. translators: %s: the email value from the file.
+#: includes/class-rayetun-crm-contacts.php:604
+#, php-format
+msgid "“%s” is not a valid email address."
+msgstr ""
+
+#. translators: %s: reason the deal failed.
+#: includes/class-rayetun-crm-contacts.php:660
+#, php-format
+msgid "The contact was created, but not its deal: %s"
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:688
+msgid "Turn on the Sales pipeline module to create deals on import."
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:695
+msgid "Choose a pipeline for the new deals."
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:698
+msgid "Choose a stage in that pipeline for the new deals."
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:703
+msgid "The deal value must be zero or more."
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:1021
+msgid "Could not merge the contacts. Nothing was changed."
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:1056
+msgid "A contact cannot be merged with itself."
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:1167
 msgid "No contacts were selected."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:507
+#: includes/class-rayetun-crm-contacts.php:1184
 msgid "Invalid status."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:519
+#: includes/class-rayetun-crm-contacts.php:1196
 msgid "No tags were provided."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:530
+#: includes/class-rayetun-crm-contacts.php:1207
 msgid "Unknown bulk action."
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:1307
+msgid "Add at least an email, company, website or LinkedIn URL."
+msgstr ""
+
+#. translators: %s: name of the contact that already has the email.
+#: includes/class-rayetun-crm-contacts.php:1326
+#, php-format
+msgid "This email already belongs to %s."
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:1327
+msgid "another contact"
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:1353
+msgid "That email address is not valid."
+msgstr ""
+
+#. translators: %d: contact ID.
+#: includes/class-rayetun-crm-contacts.php:1659
+#, php-format
+msgid "Contact #%d"
 msgstr ""
 
 #: includes/class-rayetun-crm-custom-fields.php:86
@@ -112,46 +236,83 @@ msgstr ""
 msgid "Field not found."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:35
+#. translators: 1: field label, 2: the value, 3: comma-separated allowed options.
+#: includes/class-rayetun-crm-custom-fields.php:290
+#, php-format
+msgid "%1$s: “%2$s” is not one of the options (%3$s)."
+msgstr ""
+
+#. translators: 1: field label, 2: the value.
+#: includes/class-rayetun-crm-custom-fields.php:296
+#, php-format
+msgid "%1$s: “%2$s” is not a number."
+msgstr ""
+
+#. translators: 1: field label, 2: the value.
+#: includes/class-rayetun-crm-custom-fields.php:302
+#, php-format
+msgid "%1$s: “%2$s” is not a date in YYYY-MM-DD format."
+msgstr ""
+
+#. translators: 1: field label, 2: the value.
+#: includes/class-rayetun-crm-custom-fields.php:313
+#, php-format
+msgid "%1$s: “%2$s” is not yes or no."
+msgstr ""
+
+#. translators: 1: field label, 2: the value.
+#: includes/class-rayetun-crm-custom-fields.php:320
+#, php-format
+msgid "%1$s: “%2$s” is not a web address."
+msgstr ""
+
+#: includes/class-rayetun-crm-deals.php:36
+#: includes/class-rayetun-crm-reports.php:231
 msgid "Pipeline not found."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:175
+#: includes/class-rayetun-crm-deals.php:176
 msgid "A deal title is required."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:185
+#: includes/class-rayetun-crm-deals.php:186
 msgid "The pipeline has no stages."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:222
-#: includes/class-rayetun-crm-deals.php:273
-#: includes/class-rayetun-crm-deals.php:316
-#: includes/rest/class-rayetun-crm-rest-pipeline.php:252
-msgid "Deal not found."
+#: includes/class-rayetun-crm-deals.php:201
+#: src/views/deal-panel.js:106
+msgid "Could not save the deal."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:278
+#: includes/class-rayetun-crm-deals.php:294
 msgid "That stage is not in this pipeline."
+msgstr ""
+
+#: includes/class-rayetun-crm-deals.php:371
+msgid "Could not delete the deal. Nothing was changed."
 msgstr ""
 
 #: includes/class-rayetun-crm-email.php:151
 msgid "A template name is required."
 msgstr ""
 
-#: includes/class-rayetun-crm-email.php:205
+#: includes/class-rayetun-crm-email.php:209
+msgid "This contact has no email address yet. Add an email first."
+msgstr ""
+
+#: includes/class-rayetun-crm-email.php:213
 msgid "This contact has no valid email."
 msgstr ""
 
-#: includes/class-rayetun-crm-email.php:209
+#: includes/class-rayetun-crm-email.php:217
 msgid "This contact has unsubscribed from email. Set them back to subscribed to send."
 msgstr ""
 
-#: includes/class-rayetun-crm-email.php:216
+#: includes/class-rayetun-crm-email.php:224
 msgid "The email body is empty."
 msgstr ""
 
-#: includes/class-rayetun-crm-email.php:222
+#: includes/class-rayetun-crm-email.php:230
 msgid "The email could not be sent. Check your site's email configuration."
 msgstr ""
 
@@ -172,7 +333,7 @@ msgstr ""
 
 #: includes/class-rayetun-crm-forms.php:81
 #: includes/class-rayetun-crm-forms.php:141
-#: src/views/contact-panel.js:591
+#: src/views/contact-panel.js:849
 msgid "Send"
 msgstr ""
 
@@ -185,26 +346,28 @@ msgid "Please check your details and try again."
 msgstr ""
 
 #: includes/class-rayetun-crm-forms.php:182
-#: src/views/contact-panel.js:447
-#: src/views/import-dialog.js:11
+#: src/views/contact-panel.js:641
+#: src/views/import-dialog.js:15
 msgid "First name"
 msgstr ""
 
 #: includes/class-rayetun-crm-forms.php:187
-#: src/views/contact-panel.js:451
-#: src/views/import-dialog.js:12
+#: src/views/contact-panel.js:645
+#: src/views/import-dialog.js:16
 msgid "Last name"
 msgstr ""
 
 #: includes/class-rayetun-crm-forms.php:194
 #: includes/class-rayetun-crm-modules.php:92
-#: src/views/contact-panel.js:457
+#: src/views/contact-panel.js:651
+#: src/views/import-dialog.js:13
+#: src/views/timeline.js:8
 msgid "Email"
 msgstr ""
 
 #: includes/class-rayetun-crm-forms.php:200
-#: src/views/contact-panel.js:463
-#: src/views/import-dialog.js:13
+#: src/views/contact-panel.js:660
+#: src/views/import-dialog.js:17
 msgid "Phone"
 msgstr ""
 
@@ -225,32 +388,36 @@ msgid "Sales Pipeline"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:74
-#: includes/class-rayetun-crm-pipelines.php:158
+#: includes/class-rayetun-crm-pipelines.php:157
 msgid "New Lead"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:75
-#: includes/class-rayetun-crm-pipelines.php:159
+#: includes/class-rayetun-crm-pipelines.php:158
 msgid "Qualified"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:76
-#: includes/class-rayetun-crm-pipelines.php:160
+#: includes/class-rayetun-crm-pipelines.php:159
 msgid "Proposal Sent"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:77
-#: includes/class-rayetun-crm-pipelines.php:161
+#: includes/class-rayetun-crm-pipelines.php:160
 msgid "Negotiation"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:78
-#: includes/class-rayetun-crm-pipelines.php:162
+#: includes/class-rayetun-crm-pipelines.php:161
+#: src/views/funnel-report.js:100
+#: src/views/funnel-report.js:195
 msgid "Won"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:79
-#: includes/class-rayetun-crm-pipelines.php:163
+#: includes/class-rayetun-crm-pipelines.php:162
+#: src/views/funnel-report.js:101
+#: src/views/funnel-report.js:199
 msgid "Lost"
 msgstr ""
 
@@ -269,18 +436,26 @@ msgstr ""
 msgid "Fluent Forms"
 msgstr ""
 
-#: includes/class-rayetun-crm-lead-capture.php:59
+#: includes/class-rayetun-crm-lead-capture.php:66
 msgid "A valid email is required."
 msgstr ""
 
-#: includes/class-rayetun-crm-lead-capture.php:66
+#: includes/class-rayetun-crm-lead-capture.php:73
 msgid "Website form"
+msgstr ""
+
+#: includes/class-rayetun-crm-lead-capture.php:170
+msgid "New website lead"
+msgstr ""
+
+#: includes/class-rayetun-crm-lead-capture.php:199
+msgid "Lead data must be an array."
 msgstr ""
 
 #: includes/class-rayetun-crm-modules.php:53
 #: src/app.js:22
-#: src/views/reports.js:34
-#: src/views/reports.js:37
+#: src/views/reports.js:35
+#: src/views/reports.js:38
 msgid "Contacts"
 msgstr ""
 
@@ -350,12 +525,46 @@ msgstr ""
 msgid "Turn paid orders into contacts with purchase history and optional auto-deals."
 msgstr ""
 
-#: includes/class-rayetun-crm-pipelines.php:133
+#: includes/class-rayetun-crm-pipelines.php:132
 msgid "A pipeline name is required."
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:164
+#: includes/class-rayetun-crm-reports.php:165
 msgid "Unknown"
+msgstr ""
+
+#: includes/class-rayetun-crm-reports.php:238
+msgid "Dates must be in the format YYYY-MM-DD."
+msgstr ""
+
+#: includes/class-rayetun-crm-reports.php:242
+#: src/views/funnel-report.js:67
+msgid "The start date is after the end date."
+msgstr ""
+
+#: includes/class-rayetun-crm-reports.php:260
+msgid "Split by a tag or by a contact field of the \"select\" type."
+msgstr ""
+
+#: includes/class-rayetun-crm-reports.php:399
+#: src/views/funnel-report.js:132
+msgid "Tag"
+msgstr ""
+
+#: includes/class-rayetun-crm-reports.php:405
+msgid "All deals"
+msgstr ""
+
+#: includes/class-rayetun-crm-reports.php:425
+msgid "No contact"
+msgstr ""
+
+#: includes/class-rayetun-crm-reports.php:463
+msgid "No value"
+msgstr ""
+
+#: includes/class-rayetun-crm-reports.php:463
+msgid "No tag"
 msgstr ""
 
 #. translators: 1: required PHP version, 2: required WordPress version.
@@ -372,16 +581,16 @@ msgstr ""
 msgid "A task title is required."
 msgstr ""
 
-#: includes/class-rayetun-crm-tasks.php:228
-#: includes/class-rayetun-crm-tasks.php:259
+#: includes/class-rayetun-crm-tasks.php:229
+#: includes/class-rayetun-crm-tasks.php:276
 msgid "Task not found."
 msgstr ""
 
-#: includes/class-rayetun-crm-tasks.php:309
+#: includes/class-rayetun-crm-tasks.php:326
 msgid "You have tasks due today:"
 msgstr ""
 
-#: includes/class-rayetun-crm-tasks.php:316
+#: includes/class-rayetun-crm-tasks.php:333
 msgid "RayEtun CRM — tasks due today"
 msgstr ""
 
@@ -395,20 +604,24 @@ msgstr ""
 msgid "Order #%s"
 msgstr ""
 
-#: includes/rest/class-rayetun-crm-rest-contacts.php:203
+#: includes/rest/class-rayetun-crm-rest-contacts.php:318
 msgid "No rows to import."
 msgstr ""
 
-#: includes/rest/class-rayetun-crm-rest-contacts.php:207
+#: includes/rest/class-rayetun-crm-rest-contacts.php:322
 msgid "Import at most 2000 rows per request."
 msgstr ""
 
-#: includes/rest/class-rayetun-crm-rest-contacts.php:230
+#: includes/rest/class-rayetun-crm-rest-contacts.php:353
 msgid "You are not allowed to delete contacts."
 msgstr ""
 
 #: includes/rest/class-rayetun-crm-rest-views.php:142
 msgid "A view name is required."
+msgstr ""
+
+#: rayetun-crm.php:113
+msgid "RayEtun CRM is not running yet. Send leads on or after the init hook."
 msgstr ""
 
 #: admin/js/lead-form-block.js:22
@@ -473,6 +686,8 @@ msgid "People and companies you work with."
 msgstr ""
 
 #: src/app.js:23
+#: src/views/funnel-report.js:123
+#: src/views/import-dialog.js:349
 msgid "Pipeline"
 msgstr ""
 
@@ -509,24 +724,25 @@ msgid "overdue tasks"
 msgstr ""
 
 #: src/app.js:110
-#: src/views/contact-panel.js:619
-#: src/views/contacts.js:359
-#: src/views/dashboard.js:66
+#: src/views/contact-panel.js:877
+#: src/views/contacts.js:395
+#: src/views/dashboard.js:83
+#: src/views/funnel-report.js:155
 #: src/views/modules.js:81
 #: src/views/pipeline.js:113
-#: src/views/reports.js:58
-#: src/views/reports.js:68
-#: src/views/reports.js:99
+#: src/views/reports.js:61
+#: src/views/reports.js:71
+#: src/views/reports.js:102
 #: src/views/settings.js:90
 #: src/views/tasks.js:105
 msgid "Loading…"
 msgstr ""
 
-#: src/app.js:136
+#: src/app.js:137
 msgid "The Sales pipeline module is turned off. Enable it under Settings → Modules."
 msgstr ""
 
-#: src/app.js:142
+#: src/app.js:143
 msgid "The Tasks module is turned off. Enable it under Settings → Modules."
 msgstr ""
 
@@ -535,280 +751,401 @@ msgid "Contacts over time"
 msgstr ""
 
 #: src/lib/charts.js:64
-#: src/views/reports.js:64
+#: src/views/reports.js:67
 msgid "Lead sources"
 msgstr ""
 
-#: src/views/contact-panel.js:13
-#: src/views/contacts.js:27
-msgid "Cold"
-msgstr ""
-
-#: src/views/contact-panel.js:14
-#: src/views/contacts.js:28
-msgid "Warm"
+#: src/lib/charts.js:118
+msgid "Funnel: deals that reached each stage"
 msgstr ""
 
 #: src/views/contact-panel.js:15
-#: src/views/contacts.js:29
-msgid "Hot"
+#: src/views/contacts.js:32
+msgid "Cold"
 msgstr ""
 
 #: src/views/contact-panel.js:16
-#: src/views/contacts.js:30
+#: src/views/contacts.js:33
+msgid "Warm"
+msgstr ""
+
+#: src/views/contact-panel.js:17
+#: src/views/contacts.js:34
+msgid "Hot"
+msgstr ""
+
+#: src/views/contact-panel.js:18
+#: src/views/contacts.js:35
 msgid "Very hot"
 msgstr ""
 
-#. translators: 1: old status, 2: new status.
-#: src/views/contact-panel.js:124
+#. translators: %d: number of activities.
+#: src/views/contact-panel.js:132
 #, js-format
-msgid "Status changed from %1$s to %2$s"
-msgstr ""
+msgid "%d activity"
+msgid_plural "%d activities"
+msgstr[0] ""
+msgstr[1] ""
 
-#: src/views/contact-panel.js:130
-#: src/views/dashboard.js:20
-msgid "Contact created"
-msgstr ""
+#. translators: %d: number of tasks.
+#: src/views/contact-panel.js:134
+#, js-format
+msgid "%d task"
+msgid_plural "%d tasks"
+msgstr[0] ""
+msgstr[1] ""
 
-#: src/views/contact-panel.js:133
-msgid "a form"
-msgstr ""
-
-#. translators: %s: form name.
+#. translators: %d: number of deals.
 #: src/views/contact-panel.js:136
+#: src/views/pipeline.js:170
 #, js-format
-msgid "Submitted %s"
-msgstr ""
-
-#. translators: %s: email subject.
-#: src/views/contact-panel.js:144
-#, js-format
-msgid "Emailed: %s"
-msgstr ""
-
-#: src/views/contact-panel.js:147
-msgid "failed"
-msgstr ""
-
-#. translators: 1: order number, 2: currency symbol, 3: total.
-#: src/views/contact-panel.js:152
-#, js-format
-msgid "Placed order #%1$s — %2$s%3$s"
-msgstr ""
-
-#: src/views/contact-panel.js:236
-msgid "Could not send the email."
-msgstr ""
-
-#: src/views/contact-panel.js:261
-msgid "Could not update the subscription."
-msgstr ""
-
-#: src/views/contact-panel.js:295
-msgid "Could not save the contact."
-msgstr ""
-
-#: src/views/contact-panel.js:303
-msgid "Delete this contact? This cannot be undone."
-msgstr ""
-
-#: src/views/contact-panel.js:311
-msgid "Could not delete the contact."
-msgstr ""
-
-#: src/views/contact-panel.js:326
-msgid "Could not add the note."
-msgstr ""
-
-#: src/views/contact-panel.js:341
-msgid "New contact"
-msgstr ""
-
-#: src/views/contact-panel.js:344
-msgid "Edit contact"
-msgstr ""
-
-#: src/views/contact-panel.js:346
-#: src/views/deal-panel.js:98
-#: src/views/import-dialog.js:154
-#: src/views/task-panel.js:83
-msgid "Close"
-msgstr ""
-
-#: src/views/contact-panel.js:357
-msgid "Details"
-msgstr ""
-
-#: src/views/contact-panel.js:363
-msgid "Activity"
-msgstr ""
-
-#: src/views/contact-panel.js:377
-msgid "Lead score"
-msgstr ""
-
-#: src/views/contact-panel.js:385
-#: src/views/contact-panel.js:479
-#: src/views/contacts.js:16
-#: src/views/import-dialog.js:16
-#: src/views/task-panel.js:115
-#: src/views/tasks.js:100
-msgid "Status"
-msgstr ""
+msgid "%d deal"
+msgid_plural "%d deals"
+msgstr[0] ""
+msgstr[1] ""
 
 #. translators: %d: number of tags.
-#: src/views/contact-panel.js:393
+#: src/views/contact-panel.js:138
+#: src/views/contact-panel.js:587
 #, js-format
 msgid "%d tag"
 msgid_plural "%d tags"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/contact-panel.js:396
+#. translators: %d: number of logged emails.
+#: src/views/contact-panel.js:140
+#, js-format
+msgid "%d email"
+msgid_plural "%d emails"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/contact-panel.js:275
+msgid "Could not send the email."
+msgstr ""
+
+#: src/views/contact-panel.js:300
+msgid "Could not update the subscription."
+msgstr ""
+
+#: src/views/contact-panel.js:339
+msgid "Ask an administrator to merge these contacts."
+msgstr ""
+
+#: src/views/contact-panel.js:367
+msgid "Could not save the contact."
+msgstr ""
+
+#: src/views/contact-panel.js:387
+msgid "Could not merge the contacts."
+msgstr ""
+
+#: src/views/contact-panel.js:400
+msgid "Could not open that contact."
+msgstr ""
+
+#: src/views/contact-panel.js:406
+msgid "Delete this contact? This cannot be undone."
+msgstr ""
+
+#: src/views/contact-panel.js:414
+msgid "Could not delete the contact."
+msgstr ""
+
+#: src/views/contact-panel.js:429
+msgid "Could not add the note."
+msgstr ""
+
+#: src/views/contact-panel.js:452
+#: src/views/deal-panel.js:64
+msgid "Delete this logged activity? Its follow-up task stays on your task list."
+msgstr ""
+
+#: src/views/contact-panel.js:453
+#: src/views/deal-panel.js:65
+msgid "Delete this entry? This cannot be undone."
+msgstr ""
+
+#: src/views/contact-panel.js:465
+#: src/views/deal-panel.js:76
+msgid "Could not delete the entry."
+msgstr ""
+
+#: src/views/contact-panel.js:482
+msgid "New contact"
+msgstr ""
+
+#: src/views/contact-panel.js:485
+msgid "Edit contact"
+msgstr ""
+
+#: src/views/contact-panel.js:487
+#: src/views/deal-panel.js:133
+#: src/views/import-dialog.js:283
+#: src/views/log-activity.js:125
+#: src/views/task-panel.js:83
+msgid "Close"
+msgstr ""
+
+#: src/views/contact-panel.js:498
+msgid "Details"
+msgstr ""
+
+#: src/views/contact-panel.js:504
+#: src/views/dashboard.js:35
+#: src/views/deal-panel.js:194
+msgid "Activity"
+msgstr ""
+
+#. translators: %s: contact name.
+#: src/views/contact-panel.js:519
+#, js-format
+msgid "Open %s"
+msgstr ""
+
+#. translators: %s: name of the contact that already has the email.
+#: src/views/contact-panel.js:533
+#, js-format
+msgid "This email already belongs to %s. Merge the two contacts?"
+msgstr ""
+
+#. translators: 1: contact that is kept, 2: contact that is deleted.
+#: src/views/contact-panel.js:540
+#, js-format
+msgid "%1$s will be kept and %2$s will be deleted."
+msgstr ""
+
+#. translators: 1: what moves, e.g. "3 activities, 1 task", 2: contact name.
+#: src/views/contact-panel.js:546
+#, js-format
+msgid "Moves %1$s to %2$s."
+msgstr ""
+
+#: src/views/contact-panel.js:552
+msgid "Empty fields on the kept contact are filled in from the other one. This cannot be undone."
+msgstr ""
+
+#: src/views/contact-panel.js:556
+#: src/views/contact-panel.js:842
+#: src/views/contact-panel.js:897
+#: src/views/deal-panel.js:218
+#: src/views/import-dialog.js:470
+#: src/views/log-activity.js:220
+#: src/views/task-panel.js:144
+msgid "Cancel"
+msgstr ""
+
+#: src/views/contact-panel.js:559
+msgid "Merging…"
+msgstr ""
+
+#: src/views/contact-panel.js:559
+msgid "Merge contacts"
+msgstr ""
+
+#: src/views/contact-panel.js:571
+msgid "Lead score"
+msgstr ""
+
+#: src/views/contact-panel.js:579
+#: src/views/contact-panel.js:712
+#: src/views/contacts.js:16
+#: src/views/import-dialog.js:21
+#: src/views/task-panel.js:115
+#: src/views/tasks.js:100
+msgid "Status"
+msgstr ""
+
+#: src/views/contact-panel.js:590
 msgid "No tags"
 msgstr ""
 
-#: src/views/contact-panel.js:401
+#: src/views/contact-panel.js:595
 msgid "Lifetime value"
 msgstr ""
 
 #. translators: %d: number of orders.
-#: src/views/contact-panel.js:409
-#: src/views/contact-panel.js:523
+#: src/views/contact-panel.js:603
+#: src/views/contact-panel.js:756
 #, js-format
 msgid "%d order"
 msgid_plural "%d orders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/contact-panel.js:416
+#: src/views/contact-panel.js:610
 msgid "Contact age"
 msgstr ""
 
 #. translators: %d: number of days.
-#: src/views/contact-panel.js:421
+#: src/views/contact-panel.js:615
 msgid "day"
 msgid_plural "days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/contact-panel.js:435
+#: src/views/contact-panel.js:629
 msgid "Toggle email subscription"
 msgstr ""
 
-#: src/views/contact-panel.js:439
+#: src/views/contact-panel.js:633
 msgid "Email: Subscribed"
 msgstr ""
 
-#: src/views/contact-panel.js:440
+#: src/views/contact-panel.js:634
 msgid "Email: Unsubscribed"
 msgstr ""
 
-#: src/views/contact-panel.js:467
-#: src/views/import-dialog.js:14
+#: src/views/contact-panel.js:655
+msgid "Optional. A contact needs at least an email, company, website or LinkedIn URL."
+msgstr ""
+
+#: src/views/contact-panel.js:664
+#: src/views/import-dialog.js:18
 msgid "Company"
 msgstr ""
 
-#: src/views/contact-panel.js:473
-#: src/views/import-dialog.js:15
+#: src/views/contact-panel.js:671
+#: src/views/import-dialog.js:19
 msgid "Website"
 msgstr ""
 
-#: src/views/contact-panel.js:487
+#: src/views/contact-panel.js:675
+#: src/views/import-dialog.js:20
+msgid "LinkedIn URL"
+msgstr ""
+
+#: src/views/contact-panel.js:682
+msgid "Possible duplicate"
+msgstr ""
+
+#. translators: %s: contact name.
+#: src/views/contact-panel.js:690
+#, js-format
+msgid "Same website as %s"
+msgstr ""
+
+#. translators: %s: contact name.
+#: src/views/contact-panel.js:695
+#, js-format
+msgid "Same company as %s"
+msgstr ""
+
+#: src/views/contact-panel.js:701
+msgid "Open it"
+msgstr ""
+
+#: src/views/contact-panel.js:720
 #: src/views/contacts.js:17
-#: src/views/import-dialog.js:17
-#: src/views/reports.js:37
+#: src/views/import-dialog.js:22
+#: src/views/reports.js:38
 msgid "Source"
 msgstr ""
 
-#: src/views/contact-panel.js:493
+#: src/views/contact-panel.js:726
 #: src/views/contacts.js:19
-#: src/views/import-dialog.js:18
+#: src/views/import-dialog.js:23
 msgid "Tags"
 msgstr ""
 
-#: src/views/contact-panel.js:498
+#: src/views/contact-panel.js:731
 msgid "Comma separated"
 msgstr ""
 
-#: src/views/contact-panel.js:504
+#: src/views/contact-panel.js:737
+#: src/views/import-dialog.js:313
 #: src/views/settings.js:83
 msgid "Custom fields"
 msgstr ""
 
-#: src/views/contact-panel.js:518
+#: src/views/contact-panel.js:751
 msgid "Purchases"
 msgstr ""
 
-#: src/views/contact-panel.js:546
+#: src/views/contact-panel.js:779
 msgid "Star this contact"
 msgstr ""
 
-#: src/views/contact-panel.js:557
+#: src/views/contact-panel.js:789
+#: src/views/contacts.js:20
+msgid "Last contacted"
+msgstr ""
+
+#: src/views/contact-panel.js:793
+#: src/views/contacts.js:21
+msgid "Last reply"
+msgstr ""
+
+#: src/views/contact-panel.js:799
+#: src/views/deal-panel.js:197
+msgid "+ Log activity"
+msgstr ""
+
+#: src/views/contact-panel.js:808
+#: src/views/contact-panel.js:815
 msgid "✉ Send email"
 msgstr ""
 
-#: src/views/contact-panel.js:563
+#: src/views/contact-panel.js:811
+msgid "Add an email first."
+msgstr ""
+
+#: src/views/contact-panel.js:821
 msgid "Use a template…"
 msgstr ""
 
-#: src/views/contact-panel.js:571
+#: src/views/contact-panel.js:829
 #: src/views/email-templates.js:69
 #: src/views/email-templates.js:102
 msgid "Subject"
 msgstr ""
 
-#: src/views/contact-panel.js:577
+#: src/views/contact-panel.js:835
 msgid "Write your message… {{first_name}} is supported"
 msgstr ""
 
-#: src/views/contact-panel.js:584
-#: src/views/contact-panel.js:652
-#: src/views/deal-panel.js:165
-#: src/views/import-dialog.js:234
-#: src/views/task-panel.js:144
-msgid "Cancel"
-msgstr ""
-
-#: src/views/contact-panel.js:591
+#: src/views/contact-panel.js:849
 msgid "Sending…"
 msgstr ""
 
-#: src/views/contact-panel.js:604
+#: src/views/contact-panel.js:862
 msgid "Add a note…"
 msgstr ""
 
-#: src/views/contact-panel.js:613
+#: src/views/contact-panel.js:871
 #: src/views/settings.js:154
 msgid "Adding…"
 msgstr ""
 
-#: src/views/contact-panel.js:613
+#: src/views/contact-panel.js:871
 msgid "Add note"
 msgstr ""
 
-#: src/views/contact-panel.js:622
-#: src/views/dashboard.js:163
+#: src/views/contact-panel.js:880
+#: src/views/dashboard.js:180
 msgid "No activity yet."
 msgstr ""
 
-#: src/views/contact-panel.js:647
-#: src/views/contacts.js:323
-#: src/views/deal-panel.js:160
+#: src/views/contact-panel.js:892
+#: src/views/contacts.js:359
+#: src/views/deal-panel.js:213
 #: src/views/email-templates.js:88
 #: src/views/settings.js:120
 #: src/views/task-panel.js:139
+#: src/views/timeline.js:168
 msgid "Delete"
 msgstr ""
 
-#: src/views/contact-panel.js:656
-#: src/views/deal-panel.js:169
+#: src/views/contact-panel.js:901
+#: src/views/deal-panel.js:222
 #: src/views/email-templates.js:112
+#: src/views/log-activity.js:223
 #: src/views/task-panel.js:148
 msgid "Saving…"
 msgstr ""
 
-#: src/views/contact-panel.js:656
+#: src/views/contact-panel.js:901
 msgid "Save contact"
 msgstr ""
 
@@ -822,298 +1159,346 @@ msgstr ""
 msgid "Score"
 msgstr ""
 
-#: src/views/contacts.js:20
+#: src/views/contacts.js:22
 msgid "Added"
 msgstr ""
 
-#: src/views/contacts.js:103
+#: src/views/contacts.js:114
 msgid "Name this view"
 msgstr ""
 
-#: src/views/contacts.js:111
+#: src/views/contacts.js:122
 msgid "Could not save the view."
 msgstr ""
 
-#: src/views/contacts.js:118
+#: src/views/contacts.js:129
 msgid "Delete this saved view?"
 msgstr ""
 
-#: src/views/contacts.js:128
+#: src/views/contacts.js:139
 msgid "Could not delete the view."
 msgstr ""
 
-#: src/views/contacts.js:140
+#: src/views/contacts.js:156
 msgid "Failed to load contacts."
 msgstr ""
 
 #. translators: %d: number of contacts.
-#: src/views/contacts.js:180
+#: src/views/contacts.js:196
 #, js-format
 msgid "Delete %d selected contact(s)? This cannot be undone."
 msgstr ""
 
-#: src/views/contacts.js:195
+#: src/views/contacts.js:211
 msgid "Bulk action failed."
 msgstr ""
 
-#: src/views/contacts.js:217
+#: src/views/contacts.js:233
 msgid "Export failed."
 msgstr ""
 
-#: src/views/contacts.js:238
+#: src/views/contacts.js:254
 msgid "All contacts"
 msgstr ""
 
-#: src/views/contacts.js:247
+#: src/views/contacts.js:263
 msgid "Delete view"
 msgstr ""
 
-#: src/views/contacts.js:251
+#: src/views/contacts.js:267
 msgid "+ Save view"
 msgstr ""
 
-#: src/views/contacts.js:261
-msgid "Search name or email…"
+#: src/views/contacts.js:277
+msgid "Search name, email, company or website…"
 msgstr ""
 
-#: src/views/contacts.js:270
+#: src/views/contacts.js:286
 #: src/views/tasks.js:77
 msgid "All statuses"
 msgstr ""
 
-#: src/views/contacts.js:276
+#: src/views/contacts.js:296
+msgid "Missing email"
+msgstr ""
+
+#. translators: %d: number of days.
+#: src/views/contacts.js:306
+#, js-format
+msgid "No reply after %d day"
+msgid_plural "No reply after %d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/contacts.js:312
 msgid "Exporting…"
 msgstr ""
 
-#: src/views/contacts.js:276
+#: src/views/contacts.js:312
 msgid "Export"
 msgstr ""
 
-#: src/views/contacts.js:280
-#: src/views/import-dialog.js:223
+#: src/views/contacts.js:316
+#: src/views/import-dialog.js:459
 msgid "Import"
 msgstr ""
 
-#: src/views/contacts.js:285
+#: src/views/contacts.js:321
 msgid "+ Add contact"
 msgstr ""
 
 #. translators: %d: number selected.
-#: src/views/contacts.js:297
+#: src/views/contacts.js:333
 #, js-format
 msgid "%d selected"
 msgid_plural "%d selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/contacts.js:306
+#: src/views/contacts.js:342
 msgid "Set status"
 msgstr ""
 
-#: src/views/contacts.js:312
+#: src/views/contacts.js:348
 msgid "Tag(s), comma separated"
 msgstr ""
 
-#: src/views/contacts.js:317
+#: src/views/contacts.js:353
 msgid "Add tag"
 msgstr ""
 
-#: src/views/contacts.js:327
+#: src/views/contacts.js:363
 msgid "Clear"
 msgstr ""
 
-#: src/views/contacts.js:338
+#: src/views/contacts.js:374
 msgid "Select all"
 msgstr ""
 
-#: src/views/contacts.js:362
+#: src/views/contacts.js:398
 msgid "No contacts yet."
 msgstr ""
 
-#: src/views/contacts.js:368
+#: src/views/contacts.js:404
 msgid "Select contact"
 msgstr ""
 
+#: src/views/contacts.js:419
+msgid "No email"
+msgstr ""
+
 #. translators: %d: total contacts.
-#: src/views/contacts.js:410
+#: src/views/contacts.js:450
 #, js-format
 msgid "%d contact"
 msgid_plural "%d contacts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/contacts.js:415
+#: src/views/contacts.js:455
 msgid "Prev"
 msgstr ""
 
-#: src/views/contacts.js:417
+#: src/views/contacts.js:457
 msgid "Next"
 msgstr ""
 
-#: src/views/dashboard.js:14
+#: src/views/dashboard.js:15
 msgid "Note added"
 msgstr ""
 
-#: src/views/dashboard.js:17
+#: src/views/dashboard.js:18
 msgid "Status changed"
 msgstr ""
 
-#: src/views/dashboard.js:23
+#: src/views/dashboard.js:21
+#: src/views/timeline.js:50
+msgid "Contact created"
+msgstr ""
+
+#: src/views/dashboard.js:24
 msgid "Form submitted"
 msgstr ""
 
-#: src/views/dashboard.js:26
+#: src/views/dashboard.js:27
 msgid "Email sent"
 msgstr ""
 
-#: src/views/dashboard.js:50
+#. translators: 1: channel, e.g. "LinkedIn", 2: direction, e.g. "Received".
+#: src/views/dashboard.js:34
+#, js-format
+msgid "%1$s · %2$s"
+msgstr ""
+
+#: src/views/dashboard.js:40
+msgid "Contacts merged"
+msgstr ""
+
+#: src/views/dashboard.js:43
+msgid "Order placed"
+msgstr ""
+
+#: src/views/dashboard.js:67
 msgid "Add contact"
 msgstr ""
 
-#: src/views/dashboard.js:51
+#: src/views/dashboard.js:68
 msgid "Add deal"
 msgstr ""
 
-#: src/views/dashboard.js:52
+#: src/views/dashboard.js:69
 msgid "View reports"
 msgstr ""
 
-#: src/views/dashboard.js:53
+#: src/views/dashboard.js:70
 #: src/views/email-templates.js:58
 msgid "Email templates"
 msgstr ""
 
-#: src/views/dashboard.js:59
+#: src/views/dashboard.js:76
 msgid "Failed to load the dashboard."
 msgstr ""
 
-#: src/views/dashboard.js:76
+#: src/views/dashboard.js:93
 msgid "Leads this week"
 msgstr ""
 
 #. translators: %d: change vs last week.
-#: src/views/dashboard.js:82
+#: src/views/dashboard.js:99
 #, js-format
 msgid "%d vs last week"
 msgstr ""
 
-#: src/views/dashboard.js:88
+#: src/views/dashboard.js:105
 #: src/views/pipeline.js:142
 msgid "Open pipeline"
 msgstr ""
 
-#: src/views/dashboard.js:90
+#: src/views/dashboard.js:107
 msgid "in active deals"
 msgstr ""
 
-#: src/views/dashboard.js:93
+#: src/views/dashboard.js:110
 msgid "Revenue this month"
 msgstr ""
 
-#: src/views/dashboard.js:95
+#: src/views/dashboard.js:112
 msgid "from won deals"
 msgstr ""
 
-#: src/views/dashboard.js:98
+#: src/views/dashboard.js:115
 msgid "Tasks due today"
 msgstr ""
 
 #. translators: %d: overdue tasks.
-#: src/views/dashboard.js:104
+#: src/views/dashboard.js:121
 #, js-format
 msgid "%d overdue"
 msgid_plural "%d overdue"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/dashboard.js:107
+#: src/views/dashboard.js:124
 msgid "nothing overdue"
 msgstr ""
 
-#: src/views/dashboard.js:114
+#: src/views/dashboard.js:131
 msgid "Quick actions"
 msgstr ""
 
-#: src/views/dashboard.js:129
+#: src/views/dashboard.js:146
 msgid "Today's hot leads"
 msgstr ""
 
-#: src/views/dashboard.js:130
+#: src/views/dashboard.js:147
 msgid "No leads yet."
 msgstr ""
 
-#: src/views/dashboard.js:143
+#: src/views/dashboard.js:160
 msgid "Pipeline value by stage"
 msgstr ""
 
-#: src/views/dashboard.js:162
+#: src/views/dashboard.js:179
 msgid "Recent activity"
 msgstr ""
 
-#: src/views/deal-panel.js:71
-msgid "Could not save the deal."
-msgstr ""
-
-#: src/views/deal-panel.js:79
+#: src/views/deal-panel.js:114
 msgid "Delete this deal? This cannot be undone."
 msgstr ""
 
-#: src/views/deal-panel.js:87
+#: src/views/deal-panel.js:122
 msgid "Could not delete the deal."
 msgstr ""
 
-#: src/views/deal-panel.js:97
+#: src/views/deal-panel.js:132
 msgid "New deal"
 msgstr ""
 
-#: src/views/deal-panel.js:97
+#: src/views/deal-panel.js:132
 msgid "Edit deal"
 msgstr ""
 
-#: src/views/deal-panel.js:105
+#: src/views/deal-panel.js:140
+#: src/views/import-dialog.js:26
 msgid "Deal title"
 msgstr ""
 
-#: src/views/deal-panel.js:111
-#: src/views/reports.js:40
+#: src/views/deal-panel.js:146
+#: src/views/import-dialog.js:388
+#: src/views/reports.js:41
 msgid "Value"
 msgstr ""
 
-#: src/views/deal-panel.js:115
+#: src/views/deal-panel.js:150
+#: src/views/import-dialog.js:392
 msgid "Currency"
 msgstr ""
 
-#: src/views/deal-panel.js:122
-#: src/views/reports.js:40
+#: src/views/deal-panel.js:157
+#: src/views/funnel-report.js:105
+#: src/views/funnel-report.js:179
+#: src/views/import-dialog.js:363
+#: src/views/reports.js:41
 msgid "Stage"
 msgstr ""
 
-#: src/views/deal-panel.js:130
+#: src/views/deal-panel.js:165
 msgid "Probability %"
 msgstr ""
 
-#: src/views/deal-panel.js:137
+#: src/views/deal-panel.js:172
 msgid "Expected close"
 msgstr ""
 
-#: src/views/deal-panel.js:141
+#: src/views/deal-panel.js:176
 #: src/views/task-panel.js:123
 #: src/views/tasks.js:99
 msgid "Contact"
 msgstr ""
 
-#: src/views/deal-panel.js:143
+#: src/views/deal-panel.js:178
+#: src/views/log-activity.js:182
 #: src/views/task-panel.js:125
 msgid "— None —"
 msgstr ""
 
-#: src/views/deal-panel.js:152
+#: src/views/deal-panel.js:187
 #: src/views/task-panel.js:131
 msgid "Notes"
 msgstr ""
 
-#: src/views/deal-panel.js:169
+#: src/views/deal-panel.js:202
+msgid "Nothing logged on this deal yet."
+msgstr ""
+
+#: src/views/deal-panel.js:222
 msgid "Save deal"
+msgstr ""
+
+#. translators: 1: deal title, 2: contact name.
+#: src/views/deal-panel.js:234
+#, js-format
+msgid "%1$s · also on %2$s’s timeline"
 msgstr ""
 
 #: src/views/email-templates.js:19
@@ -1152,82 +1537,324 @@ msgstr ""
 msgid "Add template"
 msgstr ""
 
-#: src/views/import-dialog.js:10
-msgid "Email (required)"
+#: src/views/funnel-report.js:105
+msgid "Group"
 msgstr ""
 
-#: src/views/import-dialog.js:101
+#: src/views/funnel-report.js:105
+#: src/views/funnel-report.js:185
+#: src/views/reports.js:41
+msgid "Deals"
+msgstr ""
+
+#: src/views/funnel-report.js:105
+msgid "Conversion from previous stage"
+msgstr ""
+
+#: src/views/funnel-report.js:113
+msgid "Funnel"
+msgstr ""
+
+#: src/views/funnel-report.js:115
+#: src/views/reports.js:59
+#: src/views/reports.js:69
+#: src/views/reports.js:78
+msgid "Export CSV"
+msgstr ""
+
+#: src/views/funnel-report.js:118
+msgid "Deals that reached each stage. A deal counts under the furthest open stage it reached and every stage before it; won deals count under all of them, and a lost deal counts up to the stage it was lost from."
+msgstr ""
+
+#: src/views/funnel-report.js:129
+msgid "Split by"
+msgstr ""
+
+#: src/views/funnel-report.js:131
+msgid "Nothing"
+msgstr ""
+
+#: src/views/funnel-report.js:137
+msgid "Deals created from"
+msgstr ""
+
+#: src/views/funnel-report.js:141
+msgid "to"
+msgstr ""
+
+#: src/views/funnel-report.js:146
+msgid "All dates"
+msgstr ""
+
+#: src/views/funnel-report.js:153
+msgid "No pipelines yet."
+msgstr ""
+
+#: src/views/funnel-report.js:162
+msgid "This pipeline has no open stages."
+msgstr ""
+
+#. translators: 1: number of deals, 2: won deals, 3: lost deals.
+#: src/views/funnel-report.js:167
+#, js-format
+msgid "%1$d deals · %2$d won · %3$d lost"
+msgstr ""
+
+#: src/views/funnel-report.js:176
+msgid "Deals that reached each stage, with conversion from the previous stage"
+msgstr ""
+
+#: src/views/funnel-report.js:206
+msgid "The percentage is the conversion from the previous stage."
+msgstr ""
+
+#: src/views/funnel-report.js:208
+msgid "Each deal is grouped by its first linked contact."
+msgstr ""
+
+#: src/views/funnel-report.js:210
+msgid "A contact can have several tags, so a deal can appear in more than one group and the groups don’t add up to the total."
+msgstr ""
+
+#. translators: 1: date stage history began, 2: number of deals.
+#: src/views/funnel-report.js:216
+#, js-format
+msgid "Stage history recorded since %1$s; earlier deals are approximate (%2$d here: only their stage on that day is known)."
+msgstr ""
+
+#: src/views/import-dialog.js:14
+msgid "Full name (split into first and last)"
+msgstr ""
+
+#: src/views/import-dialog.js:117
+msgid "— Not mapped —"
+msgstr ""
+
+#. translators: 1: field label, 2: comma-separated options.
+#: src/views/import-dialog.js:146
+#, js-format
+msgid "%1$s (%2$s)"
+msgstr ""
+
+#: src/views/import-dialog.js:184
 msgid "The file has no data rows."
 msgstr ""
 
-#: src/views/import-dialog.js:114
+#: src/views/import-dialog.js:205
 msgid "Could not read the file."
 msgstr ""
 
-#: src/views/import-dialog.js:120
-msgid "Map the Email column before importing."
+#: src/views/import-dialog.js:215
+msgid "Map at least one of Email, Company, Website or LinkedIn URL before importing."
 msgstr ""
 
-#: src/views/import-dialog.js:142
+#: src/views/import-dialog.js:219
+msgid "Choose a pipeline and stage for the new deals."
+msgstr ""
+
+#: src/views/import-dialog.js:259
 msgid "Import failed."
 msgstr ""
 
-#: src/views/import-dialog.js:153
+#: src/views/import-dialog.js:272
+msgid "Import error"
+msgstr ""
+
+#: src/views/import-dialog.js:282
 msgid "Import contacts from CSV"
 msgstr ""
 
-#: src/views/import-dialog.js:162
+#: src/views/import-dialog.js:291
 msgid "Choose a .csv file. The first row should be column headers."
 msgstr ""
 
 #. translators: %d: number of rows.
-#: src/views/import-dialog.js:172
+#: src/views/import-dialog.js:301
 #, js-format
-msgid "%d rows detected. Match your columns to contact fields."
+msgid "%d row detected. Match your columns to contact fields."
+msgid_plural "%d rows detected. Match your columns to contact fields."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/import-dialog.js:306
+msgid "Contact fields"
 msgstr ""
 
-#: src/views/import-dialog.js:183
-msgid "— Not mapped —"
+#: src/views/import-dialog.js:318
+msgid "A row whose value isn’t one of a field’s options is not imported; it’s listed in the failed rows with the reason."
 msgstr ""
 
-#: src/views/import-dialog.js:191
-msgid "Duplicate emails"
+#: src/views/import-dialog.js:323
+msgid "Existing contacts"
 msgstr ""
 
-#: src/views/import-dialog.js:194
+#: src/views/import-dialog.js:325
+msgid "Matched by email, or by website domain and then company name when a row has no email."
+msgstr ""
+
+#: src/views/import-dialog.js:329
 msgid "Skip existing contacts"
 msgstr ""
 
-#: src/views/import-dialog.js:198
-msgid "Update existing contacts"
+#: src/views/import-dialog.js:333
+msgid "Update existing contacts (empty cells keep the current value)"
 msgstr ""
 
-#: src/views/import-dialog.js:206
+#: src/views/import-dialog.js:340
+msgid "Also create a deal for each new contact"
+msgstr ""
+
+#: src/views/import-dialog.js:343
+msgid "Loading pipelines…"
+msgstr ""
+
+#: src/views/import-dialog.js:372
+msgid "Deal title from a column"
+msgstr ""
+
+#: src/views/import-dialog.js:374
+msgid "Title when that column is empty"
+msgstr ""
+
+#: src/views/import-dialog.js:374
+msgid "Deal title pattern"
+msgstr ""
+
+#: src/views/import-dialog.js:383
+msgid "Use {company}, {name}, {first_name}, {last_name}, {website} or {email}."
+msgstr ""
+
+#: src/views/import-dialog.js:397
+msgid "Deals are only created for new contacts, not for existing ones that are skipped or updated."
+msgstr ""
+
+#: src/views/import-dialog.js:409
 msgid "Created"
 msgstr ""
 
-#: src/views/import-dialog.js:207
+#: src/views/import-dialog.js:410
 msgid "Updated"
 msgstr ""
 
-#: src/views/import-dialog.js:208
+#: src/views/import-dialog.js:411
 msgid "Skipped"
 msgstr ""
 
-#: src/views/import-dialog.js:209
+#: src/views/import-dialog.js:412
 msgid "Errors"
 msgstr ""
 
-#: src/views/import-dialog.js:220
+#: src/views/import-dialog.js:413
+msgid "Deals created"
+msgstr ""
+
+#: src/views/import-dialog.js:418
+msgid "Rows not imported"
+msgstr ""
+
+#. translators: %d: line number in the CSV file (header is line 1).
+#: src/views/import-dialog.js:425
+#, js-format
+msgid "Line %d:"
+msgstr ""
+
+#. translators: %d: number of further failed rows.
+#: src/views/import-dialog.js:437
+#, js-format
+msgid "and %d more."
+msgid_plural "and %d more."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/import-dialog.js:443
+msgid "Download failed rows (CSV)"
+msgstr ""
+
+#: src/views/import-dialog.js:456
 msgid "Back"
 msgstr ""
 
-#: src/views/import-dialog.js:223
+#: src/views/import-dialog.js:459
 msgid "Importing…"
 msgstr ""
 
-#: src/views/import-dialog.js:229
+#: src/views/import-dialog.js:465
 msgid "Done"
+msgstr ""
+
+#: src/views/log-activity.js:15
+msgid "No follow-up"
+msgstr ""
+
+#: src/views/log-activity.js:16
+msgid "In 2 days"
+msgstr ""
+
+#: src/views/log-activity.js:17
+msgid "In 4 days"
+msgstr ""
+
+#: src/views/log-activity.js:18
+msgid "In 7 days"
+msgstr ""
+
+#: src/views/log-activity.js:19
+msgid "In 10 days"
+msgstr ""
+
+#: src/views/log-activity.js:20
+msgid "On a date…"
+msgstr ""
+
+#: src/views/log-activity.js:86
+msgid "Choose a follow-up date."
+msgstr ""
+
+#: src/views/log-activity.js:122
+#: src/views/log-activity.js:223
+msgid "Log activity"
+msgstr ""
+
+#: src/views/log-activity.js:133
+msgid "Channel"
+msgstr ""
+
+#: src/views/log-activity.js:141
+msgid "Date and time"
+msgstr ""
+
+#: src/views/log-activity.js:152
+msgid "Direction"
+msgstr ""
+
+#: src/views/log-activity.js:168
+msgid "Summary"
+msgstr ""
+
+#: src/views/log-activity.js:174
+msgid "e.g. First message, GEO angle"
+msgstr ""
+
+#: src/views/log-activity.js:180
+msgid "Deal"
+msgstr ""
+
+#: src/views/log-activity.js:192
+msgid "Follow up"
+msgstr ""
+
+#: src/views/log-activity.js:201
+msgid "Follow-up date"
+msgstr ""
+
+#. translators: %s: due date, e.g. "Tue, 3 Dec".
+#: src/views/log-activity.js:210
+#, js-format
+msgid "A follow-up task will be due %s."
+msgstr ""
+
+#: src/views/log-activity.js:213
+msgid "No task will be created."
 msgstr ""
 
 #: src/views/modules.js:15
@@ -1372,14 +1999,6 @@ msgstr ""
 msgid "Won this month"
 msgstr ""
 
-#. translators: %d: number of deals.
-#: src/views/pipeline.js:170
-#, js-format
-msgid "%d deal"
-msgid_plural "%d deals"
-msgstr[0] ""
-msgstr[1] ""
-
 #: src/views/pipeline.js:178
 msgid "Tip: drag a card to move it between stages — or press Enter on a card to open it and change its stage."
 msgstr ""
@@ -1410,42 +2029,32 @@ msgstr[1] ""
 msgid "No deals"
 msgstr ""
 
-#: src/views/reports.js:34
+#: src/views/reports.js:35
 msgid "Period"
 msgstr ""
 
-#: src/views/reports.js:40
-msgid "Deals"
-msgstr ""
-
-#: src/views/reports.js:50
+#: src/views/reports.js:53
 msgid "Contacts added over time"
 msgstr ""
 
-#: src/views/reports.js:53
+#: src/views/reports.js:56
 msgid "Weekly"
 msgstr ""
 
-#: src/views/reports.js:54
+#: src/views/reports.js:57
 msgid "Monthly"
 msgstr ""
 
-#: src/views/reports.js:56
-#: src/views/reports.js:66
-#: src/views/reports.js:75
-msgid "Export CSV"
-msgstr ""
-
-#: src/views/reports.js:68
+#: src/views/reports.js:71
 msgid "No data yet."
 msgstr ""
 
-#: src/views/reports.js:73
-msgid "Pipeline conversion"
+#: src/views/reports.js:76
+msgid "Deals per stage now"
 msgstr ""
 
 #. translators: 1: win rate, 2: won, 3: lost.
-#: src/views/reports.js:92
+#: src/views/reports.js:95
 #, js-format
 msgid "Win rate %1$d%% · %2$d won · %3$d lost"
 msgstr ""
@@ -1601,4 +2210,121 @@ msgstr ""
 
 #: src/views/tasks.js:114
 msgid "Complete task"
+msgstr ""
+
+#: src/views/timeline.js:9
+msgid "LinkedIn"
+msgstr ""
+
+#: src/views/timeline.js:10
+msgid "Phone / WhatsApp"
+msgstr ""
+
+#: src/views/timeline.js:11
+msgid "Video call"
+msgstr ""
+
+#: src/views/timeline.js:12
+msgid "Upwork"
+msgstr ""
+
+#: src/views/timeline.js:13
+msgid "Other"
+msgstr ""
+
+#: src/views/timeline.js:17
+msgid "Sent by me"
+msgstr ""
+
+#: src/views/timeline.js:17
+msgid "Sent"
+msgstr ""
+
+#: src/views/timeline.js:18
+msgid "Received from them"
+msgstr ""
+
+#: src/views/timeline.js:18
+msgid "Received"
+msgstr ""
+
+#: src/views/timeline.js:19
+msgid "Held (call or meeting)"
+msgstr ""
+
+#: src/views/timeline.js:19
+msgid "Held"
+msgstr ""
+
+#. translators: 1: old status, 2: new status.
+#: src/views/timeline.js:44
+#, js-format
+msgid "Status changed from %1$s to %2$s"
+msgstr ""
+
+#: src/views/timeline.js:53
+msgid "a form"
+msgstr ""
+
+#. translators: %s: form name.
+#: src/views/timeline.js:56
+#, js-format
+msgid "Submitted %s"
+msgstr ""
+
+#. translators: %s: email subject.
+#: src/views/timeline.js:64
+#, js-format
+msgid "Emailed: %s"
+msgstr ""
+
+#: src/views/timeline.js:67
+msgid "failed"
+msgstr ""
+
+#. translators: %s: name of the contact that was merged into this one.
+#: src/views/timeline.js:72
+#, js-format
+msgid "Merged from %s"
+msgstr ""
+
+#: src/views/timeline.js:77
+#: src/views/timeline.js:94
+msgid "a deleted stage"
+msgstr ""
+
+#. translators: %s: stage name.
+#: src/views/timeline.js:82
+#, js-format
+msgid "In %s when stage history began"
+msgstr ""
+
+#. translators: %s: stage name.
+#: src/views/timeline.js:87
+#, js-format
+msgid "Deal created in %s"
+msgstr ""
+
+#. translators: 1: previous stage, 2: new stage.
+#: src/views/timeline.js:93
+#, js-format
+msgid "Moved from %1$s to %2$s"
+msgstr ""
+
+#. translators: 1: order number, 2: currency symbol, 3: total.
+#: src/views/timeline.js:101
+#, js-format
+msgid "Placed order #%1$s — %2$s%3$s"
+msgstr ""
+
+#: src/views/timeline.js:158
+msgid "follow-up set"
+msgstr ""
+
+#: src/views/timeline.js:167
+msgid "Delete note"
+msgstr ""
+
+#: src/views/timeline.js:167
+msgid "Delete logged activity"
 msgstr ""

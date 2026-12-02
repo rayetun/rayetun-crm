@@ -5,7 +5,7 @@ Tags:              crm, sales pipeline, lead management, lead capture, kanban
 Requires at least: 6.2
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.0.0
+Stable tag:        1.1.0
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,12 +33,16 @@ Everything lives in your own WordPress database. There is no external account, n
 = 👥 Contacts =
 
 * ♾️ **Unlimited contacts** with custom fields, tags, notes, and a full activity timeline
+* 📇 **Contacts without an email address**: save a lead with just a company, website, or LinkedIn profile, and find them later with the **Missing email** filter
+* 👯 **Duplicate warnings and contact merge**: the CRM points out a likely duplicate (same email, website domain, or company) and merges two records into one, keeping both timelines, tasks, deals, and tags
+* 📞 **Log activity done outside WordPress**: record an email, LinkedIn message, call, or meeting in a few clicks, backdate it, and add a follow-up task. Each contact shows when you last contacted them and when they last replied, and a **No reply after 4 days** filter lists who needs a follow-up
 * 🏢 Companies, lead status, source, and owner on every record
 * ⚡ Fast search, sortable columns, status filters, and **saved filter views**
 * 🧮 At-a-glance **summary tiles** on each contact: lead score, status, and lifetime value
 * 📬 Per-contact **email subscription status**; sending from the CRM respects an unsubscribed contact
 * ☑️ Bulk actions: set status, add tags, delete
-* 📥 **CSV import** (with column mapping and duplicate handling) and CSV export
+* 📥 **CSV import** into standard and custom fields, with column mapping, duplicate matching by email, website, or company, an optional deal for each new contact, and a download of any rows that couldn't be imported
+* 📤 CSV export
 
 ---
 
@@ -48,6 +52,7 @@ Everything lives in your own WordPress database. There is no external account, n
 * 💼 Deal records with value, currency, expected close date, probability, and linked contacts
 * 📈 Per-stage totals and a **pipeline analytics bar**: open value, win rate, average days to close, revenue won this month
 * ⏱️ Days-in-stage tracking on every deal card
+* 🕘 **Stage history**: every move is recorded on the deal's timeline
 
 ---
 
@@ -70,7 +75,8 @@ Everything lives in your own WordPress database. There is no external account, n
 = 📈 Dashboard & reports =
 
 * 📊 A **dashboard** with leads this week, open pipeline value, revenue this month, hot leads, pipeline value by stage, quick-action shortcuts, and a recent-activity feed
-* 📉 **Reports**: contacts added over time, lead-source breakdown, and pipeline conversion, each exportable to CSV
+* 🔻 **Funnel report**: how many deals reached each stage and the conversion from the stage before, with won and lost totals. Split it by tag or by a dropdown field (for example, which offer you led with) and filter by the date deals were created
+* 📉 **Reports**: contacts added over time, lead-source breakdown, and deals per stage. Every report exports to CSV
 * 🖊️ Charts are hand-drawn inline SVG with `role="img"` labels and a text legend; no charting library loaded
 
 ---
@@ -165,10 +171,11 @@ Post in the [WordPress.org support forum](https://wordpress.org/support/plugin/r
 2. Contacts: sortable list with heat indicators, tags, saved views, bulk actions, and CSV import/export.
 3. Contact record: summary tiles, custom fields, subscription status, activity timeline, email compose, and purchase history.
 4. Visual pipeline: drag-and-drop Kanban board with stage totals and analytics.
-5. Reports: contacts over time, lead sources, and pipeline conversion, all exportable to CSV.
+5. Reports: the funnel report, with the conversion from each stage to the next. Split it by tag or field, filter by date, and export to CSV.
 6. Tasks: due-today, overdue, and upcoming views with priorities.
 7. Settings: Modules toggle.
 8. Settings: Email templates.
+9. Log activity: record an email, message, call, or meeting done outside WordPress, with an optional follow-up task.
 
 == Development ==
 
@@ -205,6 +212,23 @@ This plugin does not connect to any external services. All data stays in your ow
 
 == Changelog ==
 
+= 1.1.0 =
+* New: Contacts without an email address. A contact needs an email, company, website, or LinkedIn profile. A **Missing email** filter finds them.
+* New: Duplicate warnings when adding a contact, and contact merge (administrators).
+* New: Log activity done outside WordPress (email, LinkedIn, phone, video call, Upwork, or other), with a backdated time and an optional follow-up task. Contacts show "Last contacted" and "Last reply", and a **No reply after 4 days** filter can be saved as a view.
+* New: The deal panel has an Activity section, and activity can be logged from a deal.
+* New: CSV import into custom fields, a "Full name" column, duplicate matching by website domain or company name, an optional deal for each new contact, and a download of the rows that failed with the reason.
+* New: Stage history on every deal, and a funnel report split by tag or a dropdown field, with a date range and CSV export.
+* New: `rayetun_crm_capture_lead()` function and `rayetun_crm_capture_lead` action to send leads from any form or code, optionally with a deal.
+* New: Developer hooks: `rayetun_crm_tag_added`, `rayetun_crm_tag_removed`, `rayetun_crm_task_completed`, `rayetun_crm_deal_won`, `rayetun_crm_deal_lost`, `rayetun_crm_contact_deleted`, `rayetun_crm_deal_deleted`, `rayetun_crm_contacts_merged`, `rayetun_crm_activity_logged`, and `rayetun_crm_activity_deleted`. New public method `Rayetun_CRM_Contacts::remove_tags()`.
+* Changed: Changing a deal's stage in its edit form now counts as a move, like dragging it on the board. Dropping a deal back into its own column no longer resets its days in stage.
+* Changed: Importing with "Update existing" no longer clears a field when the cell in the file is empty.
+* Changed: The "Pipeline conversion" report is now called "Deals per stage now", because it counts where deals are today.
+* Fix: Deleting a contact or deal now also deletes its tasks, activity, custom field values, and links. Before, some of these rows stayed in the database.
+* Fix: Editing a contact's company didn't save.
+* Fix: The dashboard's recent-activity feed showed raw type names for some entries.
+* Fix: Report CSV downloads now keep accents and curly quotes when opened in Excel.
+
 = 1.0.0 =
 * Initial release.
 * Contacts with custom fields, tags, notes, activity timeline, saved views, summary tiles, per-contact email subscription status, bulk actions, and CSV import/export.
@@ -218,6 +242,9 @@ This plugin does not connect to any external services. All data stays in your ow
 * Clean uninstall: drops all custom tables, options, per-user meta, and granted capabilities.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Contacts without email, activity logging, contact merge, import into custom fields, and a funnel report. The update changes the database, so back up your site first.
 
 = 1.0.0 =
 Initial release of RayEtun CRM.
