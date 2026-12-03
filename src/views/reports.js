@@ -3,9 +3,9 @@
  * deals per stage, each exportable to CSV.
  */
 import { useState, useEffect } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { request } from '../lib/api';
-import { LineChart, DonutChart } from '../lib/charts';
+import { LineChart, DonutChart, BarList } from '../lib/charts';
 import { downloadCSV } from '../lib/csv';
 import FunnelReport from './funnel-report';
 
@@ -40,8 +40,6 @@ export default function Reports( { canDeals } ) {
 	const exportPipeline = () =>
 		downloadCSV( 'pipeline-report.csv', [ __( 'Stage', 'rayetun-crm' ), __( 'Deals', 'rayetun-crm' ), __( 'Value', 'rayetun-crm' ) ], ( ( pipeline && pipeline.stages ) || [] ).map( ( s ) => [ s.name, s.count, s.value ] ) );
 
-	const maxFunnel = pipeline ? Math.max( 1, ...pipeline.stages.map( ( s ) => s.count ) ) : 1;
-
 	return (
 		<div className="rtcrm-reports">
 			{ error && <div className="rtcrm-inline-error">{ error }</div> }
@@ -58,7 +56,16 @@ export default function Reports( { canDeals } ) {
 					</div>
 					<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ exportOverTime } disabled={ ! overTime }>{ __( 'Export CSV', 'rayetun-crm' ) }</button>
 				</div>
-				{ overTime ? <LineChart data={ overTime } /> : <p className="rtcrm-sub">{ __( 'Loading…', 'rayetun-crm' ) }</p> }
+				{ overTime ? (
+					<LineChart
+						data={ overTime }
+						label={ __( 'Contacts added over time', 'rayetun-crm' ) }
+						formatValue={ ( n ) =>
+							/* translators: %s: number of contacts. */
+							sprintf( _n( '%s contact', '%s contacts', n, 'rayetun-crm' ), n.toLocaleString() )
+						}
+					/>
+				) : <p className="rtcrm-sub">{ __( 'Loading…', 'rayetun-crm' ) }</p> }
 			</div>
 
 			<div className="rtcrm-dashgrid">
@@ -68,7 +75,7 @@ export default function Reports( { canDeals } ) {
 						<div className="rtcrm-spacer" />
 						<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ exportSources } disabled={ ! sources }>{ __( 'Export CSV', 'rayetun-crm' ) }</button>
 					</div>
-					{ sources ? ( sources.length ? <DonutChart data={ sources } /> : <p className="rtcrm-sub">{ __( 'No data yet.', 'rayetun-crm' ) }</p> ) : <p className="rtcrm-sub">{ __( 'Loading…', 'rayetun-crm' ) }</p> }
+					{ sources ? ( sources.length ? <DonutChart data={ sources } label={ __( 'Lead sources', 'rayetun-crm' ) } centerLabel={ __( 'contacts', 'rayetun-crm' ) } /> : <p className="rtcrm-sub">{ __( 'No data yet.', 'rayetun-crm' ) }</p> ) : <p className="rtcrm-sub">{ __( 'Loading…', 'rayetun-crm' ) }</p> }
 				</div>
 
 				<div className="rtcrm-card">
@@ -79,16 +86,7 @@ export default function Reports( { canDeals } ) {
 					</div>
 					{ pipeline ? (
 						<>
-							<div className="rtcrm-funnel">
-								{ pipeline.stages.map( ( s, i ) => (
-									<div className="rtcrm-funnel__row" key={ i }>
-										<span className="rtcrm-funnel__label">{ s.name }</span>
-										<span className="rtcrm-funnel__track">
-											<span className="rtcrm-funnel__fill" style={ { width: `${ Math.round( ( s.count / maxFunnel ) * 100 ) }%`, background: s.color } }>{ s.count }</span>
-										</span>
-									</div>
-								) ) }
-							</div>
+							<BarList rows={ pipeline.stages.map( ( s ) => ( { name: s.name, color: s.color, value: s.count } ) ) } />
 							<p className="rtcrm-sub rtcrm-winrate">
 								{ sprintf(
 									/* translators: 1: win rate, 2: won, 3: lost. */

@@ -226,10 +226,12 @@ This plugin does not connect to any external services. All data stays in your ow
 * Changed: Changing a deal's stage in its edit form now counts as a move, like dragging it on the board. Dropping a deal back into its own column no longer resets its days in stage.
 * Changed: Importing with "Update existing" no longer clears a field when the cell in the file is empty.
 * Changed: The "Pipeline conversion" report is now called "Deals per stage now", because it counts where deals are today.
+* Changed: Redesigned report and dashboard charts. Text stays the same size on every screen, the contacts chart has an axis and shows the exact count on hover or with the arrow keys, lead sources show each share and the total, and stage bars share one style.
 * Fix: Deleting a contact or deal now also deletes its tasks, activity, custom field values, and links. Before, some of these rows stayed in the database.
 * Fix: Editing a contact's company didn't save.
 * Fix: The dashboard's recent-activity feed showed raw type names for some entries.
 * Fix: Report CSV downloads now keep accents and curly quotes when opened in Excel.
+* Fix: The top menu showed a scrollbar on small screens, and the report cards could run off the side of a phone screen.
 
 = 1.0.0 =
 * Initial release.

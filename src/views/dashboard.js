@@ -5,6 +5,7 @@ import { useState, useEffect } from '@wordpress/element';
 import { __, sprintf, _n } from '@wordpress/i18n';
 import { request } from '../lib/api';
 import { CHANNELS, DIRECTIONS } from './timeline';
+import { BarList } from '../lib/charts';
 
 function money( value, currency ) {
 	return `${ currency || '' }${ Number( value || 0 ).toLocaleString( undefined, { maximumFractionDigits: 0 } ) }`;
@@ -84,7 +85,6 @@ export default function Dashboard( { onNavigate, canEdit, modules = {} } ) {
 	}
 
 	const delta = data.leads_this_week - data.leads_last_week;
-	const maxStage = Math.max( 1, ...data.pipeline_stages.map( ( s ) => s.value ) );
 
 	return (
 		<div className="rtcrm-dashboard">
@@ -158,20 +158,7 @@ export default function Dashboard( { onNavigate, canEdit, modules = {} } ) {
 
 				<div className="rtcrm-card">
 					<h3 className="rtcrm-card__h">{ __( 'Pipeline value by stage', 'rayetun-crm' ) }</h3>
-					<div className="rtcrm-bars">
-						{ data.pipeline_stages.map( ( s, i ) => (
-							<div className="rtcrm-bar" key={ i }>
-								<span className="rtcrm-bar__label">{ s.name }</span>
-								<span className="rtcrm-bar__track">
-									<span
-										className="rtcrm-bar__fill"
-										style={ { width: `${ Math.round( ( s.value / maxStage ) * 100 ) }%`, background: s.color } }
-									/>
-								</span>
-								<span className="rtcrm-bar__value">{ money( s.value, data.currency ) }</span>
-							</div>
-						) ) }
-					</div>
+					<BarList rows={ data.pipeline_stages.map( ( s ) => ( { name: s.name, color: s.color, value: s.value, display: money( s.value, data.currency ) } ) ) } />
 				</div>
 			</div>
 

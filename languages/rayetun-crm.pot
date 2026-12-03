@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-03T13:51:25+00:00\n"
+"POT-Creation-Date: 2026-12-03T16:33:12+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rayetun-crm\n"
@@ -730,47 +730,59 @@ msgstr ""
 msgid "Configure RayEtun CRM."
 msgstr ""
 
-#: src/app.js:49
+#: src/app.js:50
 msgid "Failed to load."
 msgstr ""
 
-#: src/app.js:86
+#: src/app.js:116
 msgid "overdue tasks"
 msgstr ""
 
-#: src/app.js:110
+#: src/app.js:140
 #: src/views/contact-panel.js:877
 #: src/views/contacts.js:397
-#: src/views/dashboard.js:83
+#: src/views/dashboard.js:84
 #: src/views/funnel-report.js:155
 #: src/views/modules.js:81
 #: src/views/pipeline.js:113
-#: src/views/reports.js:61
-#: src/views/reports.js:71
-#: src/views/reports.js:102
+#: src/views/reports.js:68
+#: src/views/reports.js:78
+#: src/views/reports.js:100
 #: src/views/settings.js:90
 #: src/views/tasks.js:105
 msgid "Loading…"
 msgstr ""
 
-#: src/app.js:137
+#: src/app.js:167
 msgid "The Sales pipeline module is turned off. Enable it under Settings → Modules."
 msgstr ""
 
-#: src/app.js:143
+#: src/app.js:173
 msgid "The Tasks module is turned off. Enable it under Settings → Modules."
 msgstr ""
 
-#: src/lib/charts.js:33
-msgid "Contacts over time"
+#: src/lib/charts.js:227
+#: src/views/timeline.js:13
+msgid "Other"
 msgstr ""
 
-#: src/lib/charts.js:64
-#: src/views/reports.js:67
-msgid "Lead sources"
-msgstr ""
+#. translators: 1: stage name, 2: deal count.
+#: src/lib/charts.js:337
+#, js-format
+msgid "%1$s: %2$d deal"
+msgid_plural "%1$s: %2$d deals"
+msgstr[0] ""
+msgstr[1] ""
 
-#: src/lib/charts.js:118
+#. translators: 1: stage name, 2: deal count, 3: percentage of the previous stage.
+#: src/lib/charts.js:340
+#, js-format
+msgid "%1$s: %2$d deal, %3$d%% of the previous stage"
+msgid_plural "%1$s: %2$d deals, %3$d%% of the previous stage"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/lib/charts.js:353
 msgid "Funnel: deals that reached each stage"
 msgstr ""
 
@@ -908,7 +920,7 @@ msgid "Details"
 msgstr ""
 
 #: src/views/contact-panel.js:504
-#: src/views/dashboard.js:35
+#: src/views/dashboard.js:36
 #: src/views/deal-panel.js:194
 msgid "Activity"
 msgstr ""
@@ -1138,7 +1150,7 @@ msgid "Add note"
 msgstr ""
 
 #: src/views/contact-panel.js:880
-#: src/views/dashboard.js:180
+#: src/views/dashboard.js:167
 msgid "No activity yet."
 msgstr ""
 
@@ -1318,59 +1330,59 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: src/views/dashboard.js:15
+#: src/views/dashboard.js:16
 msgid "Note added"
 msgstr ""
 
-#: src/views/dashboard.js:18
+#: src/views/dashboard.js:19
 msgid "Status changed"
 msgstr ""
 
-#: src/views/dashboard.js:21
+#: src/views/dashboard.js:22
 #: src/views/timeline.js:50
 msgid "Contact created"
 msgstr ""
 
-#: src/views/dashboard.js:24
+#: src/views/dashboard.js:25
 msgid "Form submitted"
 msgstr ""
 
-#: src/views/dashboard.js:27
+#: src/views/dashboard.js:28
 msgid "Email sent"
 msgstr ""
 
 #. translators: 1: channel, e.g. "LinkedIn", 2: direction, e.g. "Received".
-#: src/views/dashboard.js:34
+#: src/views/dashboard.js:35
 #, js-format
 msgid "%1$s · %2$s"
 msgstr ""
 
-#: src/views/dashboard.js:40
+#: src/views/dashboard.js:41
 msgid "Contacts merged"
 msgstr ""
 
-#: src/views/dashboard.js:43
+#: src/views/dashboard.js:44
 msgid "Order placed"
 msgstr ""
 
-#: src/views/dashboard.js:67
+#: src/views/dashboard.js:68
 msgid "Add contact"
 msgstr ""
 
-#: src/views/dashboard.js:68
+#: src/views/dashboard.js:69
 msgid "Add deal"
 msgstr ""
 
-#: src/views/dashboard.js:69
+#: src/views/dashboard.js:70
 msgid "View reports"
 msgstr ""
 
-#: src/views/dashboard.js:70
+#: src/views/dashboard.js:71
 #: src/views/email-templates.js:58
 msgid "Email templates"
 msgstr ""
 
-#: src/views/dashboard.js:76
+#: src/views/dashboard.js:77
 msgid "Failed to load the dashboard."
 msgstr ""
 
@@ -1433,7 +1445,7 @@ msgstr ""
 msgid "Pipeline value by stage"
 msgstr ""
 
-#: src/views/dashboard.js:179
+#: src/views/dashboard.js:166
 msgid "Recent activity"
 msgstr ""
 
@@ -1571,9 +1583,9 @@ msgid "Funnel"
 msgstr ""
 
 #: src/views/funnel-report.js:115
-#: src/views/reports.js:59
-#: src/views/reports.js:69
-#: src/views/reports.js:78
+#: src/views/reports.js:57
+#: src/views/reports.js:76
+#: src/views/reports.js:85
 msgid "Export CSV"
 msgstr ""
 
@@ -2216,28 +2228,46 @@ msgstr ""
 msgid "Period"
 msgstr ""
 
-#: src/views/reports.js:53
+#: src/views/reports.js:51
+#: src/views/reports.js:62
 msgid "Contacts added over time"
 msgstr ""
 
-#: src/views/reports.js:56
+#: src/views/reports.js:54
 msgid "Weekly"
 msgstr ""
 
-#: src/views/reports.js:57
+#: src/views/reports.js:55
 msgid "Monthly"
 msgstr ""
 
-#: src/views/reports.js:71
+#. translators: %s: number of contacts.
+#: src/views/reports.js:65
+#, js-format
+msgid "%s contact"
+msgid_plural "%s contacts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/reports.js:74
+#: src/views/reports.js:78
+msgid "Lead sources"
+msgstr ""
+
+#: src/views/reports.js:78
+msgid "contacts"
+msgstr ""
+
+#: src/views/reports.js:78
 msgid "No data yet."
 msgstr ""
 
-#: src/views/reports.js:76
+#: src/views/reports.js:83
 msgid "Deals per stage now"
 msgstr ""
 
 #. translators: 1: win rate, 2: won, 3: lost.
-#: src/views/reports.js:95
+#: src/views/reports.js:93
 #, js-format
 msgid "Win rate %1$d%% · %2$d won · %3$d lost"
 msgstr ""
@@ -2409,10 +2439,6 @@ msgstr ""
 
 #: src/views/timeline.js:12
 msgid "Upwork"
-msgstr ""
-
-#: src/views/timeline.js:13
-msgid "Other"
 msgstr ""
 
 #: src/views/timeline.js:17

@@ -5,7 +5,7 @@
  * a bootstrap fetch that proves the internal REST API and capability gating are
  * wired end to end. Feature routes are filled in from M1 onward.
  */
-import { useState, useEffect, useCallback } from '@wordpress/element';
+import { useState, useEffect, useCallback, useRef } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 import Dashboard from './views/dashboard';
@@ -32,6 +32,7 @@ export default function App() {
 	const [ boot, setBoot ] = useState( null );
 	const [ error, setError ] = useState( null );
 	const [ onboardDismissed, setOnboardDismissed ] = useState( false );
+	const navRef = useRef( null );
 
 	// Navigate to a view, optionally carrying a one-shot intent (e.g. open the
 	// "new contact" panel). The target view consumes and clears it.
@@ -54,6 +55,35 @@ export default function App() {
 		loadBoot();
 	}, [ loadBoot ] );
 
+	// The top nav scrolls sideways when it does not fit (narrow screens). Its
+	// scrollbar is hidden, so fade the edge that has more items behind it.
+	const updateNavFade = useCallback( () => {
+		const el = navRef.current;
+		if ( ! el ) {
+			return;
+		}
+		el.classList.toggle( 'has-more-left', el.scrollLeft > 2 );
+		el.classList.toggle( 'has-more-right', el.scrollLeft + el.clientWidth < el.scrollWidth - 2 );
+	}, [] );
+
+	useEffect( () => {
+		window.addEventListener( 'resize', updateNavFade );
+		return () => window.removeEventListener( 'resize', updateNavFade );
+	}, [ updateNavFade ] );
+
+	// Keep the current item in view (without moving the page itself).
+	useEffect( () => {
+		const el = navRef.current;
+		const item = el && el.querySelector( '.is-active' );
+		if ( item && el.scrollWidth > el.clientWidth ) {
+			const left = item.offsetLeft - el.offsetLeft;
+			if ( left < el.scrollLeft || left + item.offsetWidth > el.scrollLeft + el.clientWidth ) {
+				el.scrollLeft = left - ( el.clientWidth - item.offsetWidth ) / 2;
+			}
+		}
+		updateNavFade();
+	}, [ view, boot, updateNavFade ] );
+
 	const modules = ( boot && boot.modules ) || {};
 	const visibleNav = boot ? NAV.filter( ( n ) => ! n.module || modules[ n.module ] ) : NAV;
 	const active = NAV.find( ( n ) => n.key === view );
@@ -66,7 +96,7 @@ export default function App() {
 					RayEtun CRM
 				</span>
 
-				<nav className="rtcrm-topnav">
+				<nav className="rtcrm-topnav" ref={ navRef } onScroll={ updateNavFade }>
 					{ visibleNav.map( ( item ) => {
 						const overdue = item.key === 'tasks' && boot && boot.task_counts ? boot.task_counts.overdue : 0;
 						return (

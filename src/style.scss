@@ -596,10 +596,26 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
+	min-width: 0;
 	margin-left: 28px;
 	margin-right: auto;
 	overflow-x: auto;
+	scrollbar-width: none;
+	-webkit-overflow-scrolling: touch;
+	--rtcrm-fade-l: 0px;
+	--rtcrm-fade-r: 0px;
+	-webkit-mask-image: linear-gradient( to right, transparent 0, #000 var( --rtcrm-fade-l ), #000 calc( 100% - var( --rtcrm-fade-r ) ), transparent 100% );
+	mask-image: linear-gradient( to right, transparent 0, #000 var( --rtcrm-fade-l ), #000 calc( 100% - var( --rtcrm-fade-r ) ), transparent 100% );
 }
+.rtcrm-topnav::-webkit-scrollbar { display: none; }
+.rtcrm-topnav.has-more-left { --rtcrm-fade-l: 28px; }
+.rtcrm-topnav.has-more-right { --rtcrm-fade-r: 28px; }
+
+@media screen and ( max-width: 782px ) {
+	.rtcrm-topbar { flex-wrap: wrap; height: auto; padding: 12px 16px 0; }
+	.rtcrm-topnav { order: 3; flex: 1 0 100%; margin: 10px -16px 0; padding: 0 12px 10px; }
+}
+
 .rtcrm-topnav__item {
 	appearance: none;
 	border: 0;
@@ -664,8 +680,8 @@
 /* ===== Dashboard ===== */
 .rtcrm-dashboard .rtcrm-card { max-width: none; }
 .rtcrm-card__h { margin: 0 0 14px; font-size: 15px; font-weight: 700; color: var( --rtcrm-text ); }
-.rtcrm-dashgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
-@media screen and ( max-width: 900px ) { .rtcrm-dashgrid { grid-template-columns: 1fr; } }
+.rtcrm-dashgrid { display: grid; grid-template-columns: minmax( 0, 1fr ) minmax( 0, 1fr ); gap: 14px; margin-bottom: 14px; }
+@media screen and ( max-width: 900px ) { .rtcrm-dashgrid { grid-template-columns: minmax( 0, 1fr ); } }
 
 .rtcrm-hotlist { list-style: none; margin: 0; padding: 0; }
 .rtcrm-hotlist li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var( --rtcrm-border ); }
@@ -673,12 +689,6 @@
 .rtcrm-hotlist__name { flex: 1 1 auto; font-weight: 500; }
 .rtcrm-hotlist__score { font-weight: 700; color: var( --rtcrm-accent ); }
 
-.rtcrm-bars { display: flex; flex-direction: column; gap: 10px; }
-.rtcrm-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.rtcrm-bar__label { flex: 0 0 108px; color: var( --rtcrm-muted ); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rtcrm-bar__track { flex: 1 1 auto; height: 10px; background: var( --rtcrm-canvas ); border-radius: 999px; overflow: hidden; }
-.rtcrm-bar__fill { display: block; height: 100%; border-radius: 999px; min-width: 2px; }
-.rtcrm-bar__value { flex: 0 0 auto; font-weight: 600; color: var( --rtcrm-text ); min-width: 64px; text-align: right; }
 
 .rtcrm-feed { list-style: none; margin: 0; padding: 0; }
 .rtcrm-feed__item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var( --rtcrm-border ); }
@@ -690,7 +700,7 @@
 
 /* ===== Reports ===== */
 .rtcrm-reports .rtcrm-card { max-width: none; }
-.rtcrm-report__head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.rtcrm-report__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
 .rtcrm-report__head .rtcrm-card__h { margin: 0; }
 
 .rtcrm-seg { display: inline-flex; border: 1px solid var( --rtcrm-border ); border-radius: 8px; overflow: hidden; }
@@ -700,20 +710,68 @@
 }
 .rtcrm-seg button.is-active { background: var( --rtcrm-navy ); color: #fff; }
 
-.rtcrm-chart svg { display: block; }
+/* Line chart */
+.rtcrm-line { position: relative; margin: 4px -4px 0; }
+.rtcrm-line svg { display: block; overflow: visible; font-variant-numeric: tabular-nums; }
+.rtcrm-line svg:focus { outline: none; }
+.rtcrm-line svg:focus-visible { outline: 2px solid var( --rtcrm-accent ); outline-offset: 4px; border-radius: 6px; }
+.rtcrm-tip {
+	position: absolute;
+	transform: translate( -50%, -100% );
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1px;
+	padding: 7px 11px;
+	border-radius: 8px;
+	background: var( --rtcrm-navy );
+	color: #fff;
+	font-size: 12px;
+	line-height: 1.3;
+	white-space: nowrap;
+	pointer-events: none;
+	box-shadow: 0 6px 18px rgba( 20, 18, 45, 0.18 );
+}
+.rtcrm-tip strong { font-size: 13px; font-weight: 700; }
+.rtcrm-tip span { color: var( --rtcrm-side-text ); }
 
-.rtcrm-donut { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.rtcrm-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 auto; min-width: 160px; }
-.rtcrm-legend li { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
+/* Donut */
+.rtcrm-donut { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+.rtcrm-donut__ring { position: relative; flex: 0 0 auto; width: 168px; height: 168px; }
+.rtcrm-donut__ring svg { display: block; }
+.rtcrm-donut__ring circle { transition: opacity 0.15s ease, stroke-width 0.15s ease; }
+.rtcrm-donut__center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.rtcrm-donut__center strong { font-size: 26px; font-weight: 700; line-height: 1.1; color: var( --rtcrm-text ); }
+.rtcrm-donut__center span { font-size: 12px; color: var( --rtcrm-muted ); }
+.rtcrm-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 200px; min-width: 0; }
+.rtcrm-legend li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: default; }
+.rtcrm-legend li.is-active { background: var( --rtcrm-canvas ); }
+.rtcrm-legend li:focus { outline: none; }
+.rtcrm-legend li:focus-visible { outline: 2px solid var( --rtcrm-accent ); }
 .rtcrm-legend__dot { width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; }
-.rtcrm-legend__label { flex: 1 1 auto; color: var( --rtcrm-text ); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rtcrm-legend__value { font-weight: 700; color: var( --rtcrm-muted ); }
+.rtcrm-legend__label { flex: 1 1 auto; min-width: 0; color: var( --rtcrm-text ); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtcrm-legend__value { font-weight: 600; color: var( --rtcrm-text ); font-variant-numeric: tabular-nums; }
+.rtcrm-legend__share { width: 38px; text-align: right; color: var( --rtcrm-muted ); font-variant-numeric: tabular-nums; }
 
-.rtcrm-funnel { display: flex; flex-direction: column; gap: 8px; }
-.rtcrm-funnel__row { display: flex; align-items: center; gap: 10px; }
-.rtcrm-funnel__label { flex: 0 0 108px; font-size: 13px; color: var( --rtcrm-muted ); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rtcrm-funnel__track { flex: 1 1 auto; }
-.rtcrm-funnel__fill { display: inline-block; height: 24px; line-height: 24px; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; padding: 0 8px; min-width: 20px; box-sizing: border-box; }
+/* Bar list (deals per stage, pipeline value, funnel) */
+.rtcrm-barlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax( 90px, max-content ) minmax( 60px, 1fr ) auto; column-gap: 14px; row-gap: 12px; align-items: center; font-size: 13px; }
+.rtcrm-barlist__row { display: contents; }
+.rtcrm-barlist__name { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 190px; color: var( --rtcrm-text ); }
+.rtcrm-barlist__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtcrm-barlist__dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.rtcrm-barlist__track { position: relative; height: 8px; border-radius: 0 4px 4px 0; background: #f1f2f6; }
+.rtcrm-barlist__fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: var( --rtcrm-accent ); }
+.rtcrm-barlist__value { font-weight: 600; text-align: right; color: var( --rtcrm-text ); font-variant-numeric: tabular-nums; }
+.rtcrm-barlist__note { text-align: right; color: var( --rtcrm-muted ); font-variant-numeric: tabular-nums; }
+.rtcrm-barlist--notes { grid-template-columns: minmax( 90px, max-content ) minmax( 60px, 1fr ) auto 44px; }
+.rtcrm-barlist--md { row-gap: 14px; font-size: 14px; }
+.rtcrm-barlist--md .rtcrm-barlist__track { height: 14px; }
+.rtcrm-funnelchart { margin: 6px 0 4px; }
+
+@media screen and ( max-width: 480px ) {
+	.rtcrm-barlist { column-gap: 10px; }
+	.rtcrm-barlist__name { max-width: 120px; }
+}
 .rtcrm-winrate { margin-top: 12px; font-weight: 600; }
 
 /* Funnel report (stage history) */
