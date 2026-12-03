@@ -71,8 +71,10 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 
 	const loadViews = () => request( 'views', 'GET' ).then( setViews ).catch( () => setViews( [] ) );
 
+	const loadFields = () => request( 'fields', 'GET' ).then( setFields ).catch( () => setFields( [] ) );
+
 	useEffect( () => {
-		request( 'fields', 'GET' ).then( setFields ).catch( () => setFields( [] ) );
+		loadFields();
 		loadViews();
 	}, [] );
 
@@ -476,8 +478,14 @@ export default function Contacts( { canEdit, canManage = false, canEmail = true,
 				<ImportDialog
 					fields={ fields }
 					canDeals={ canDeals }
+					canManage={ canManage }
 					onClose={ () => setImportOpen( false ) }
-					onDone={ () => { setImportOpen( false ); load(); } }
+					onDone={ () => {
+						setImportOpen( false );
+						load();
+						// An import can add fields and options.
+						loadFields();
+					} }
 				/>
 			) }
 		</div>

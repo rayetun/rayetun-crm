@@ -1,7 +1,9 @@
 /**
- * CSV import wizard: upload → map columns (contact and custom fields) →
- * choose duplicate handling and, optionally, a deal per new contact → run →
- * results, with a download of the rows that failed and why.
+ * CSV import wizard: upload → map columns (contact and custom fields, new
+ * text fields for unmatched columns, tag splitting) → choose duplicate
+ * handling and, optionally, a deal per new contact → check the file (a dry
+ * run: counts, values that don't fit a field and what to do with them, new
+ * tags) → import → results, with a download of the rows that failed and why.
  */
 import { useState, useEffect } from '@wordpress/element';
 import { __, sprintf, _n } from '@wordpress/i18n';
@@ -109,6 +111,25 @@ function guess( candidates, headers, taken ) {
 	return '';
 }
 
+/**
+ * Turns a column header into a field name: "lead_offer" → "Lead offer".
+ *
+ * @param {string} header Column header.
+ * @return {string} Field name.
+ */
+function prettify( header ) {
+	const s = String( header ).replace( /[_\-]+/g, ' ' ).replace( /\s+/g, ' ' ).trim();
+	return s ? s.charAt( 0 ).toUpperCase() + s.slice( 1 ) : '';
+}
+
+/**
+ * Lists values as “a”, “b”, “c”.
+ *
+ * @param {string[]} values Values.
+ * @return {string} Quoted list.
+ */
+const quoted = ( values ) => values.map( ( v ) => `“${ v }”` ).join( ', ' );
+
 function MapRow( { label, value, headers, onChange } ) {
 	return (
 		<label className="rtcrm-map__row">
@@ -123,8 +144,12 @@ function MapRow( { label, value, headers, onChange } ) {
 	);
 }
 
-export default function ImportDialog( { fields = [], canDeals = false, onClose, onDone } ) {
+export default function ImportDialog( { fields = [], canDeals = false, canManage = false, onClose, onDone } ) {
 	const [ step, setStep ] = useState( 'upload' );
+	const [ tagSplit, setTagSplit ] = useState( 'comma' );
+	const [ newCols, setNewCols ] = useState( {} );
+	const [ mismatch, setMismatch ] = useState( {} );
+	const [ check, setCheck ] = useState( null );
 	const [ fileName, setFileName ] = useState( '' );
 	const [ headers, setHeaders ] = useState( [] );
 	const [ dataRows, setDataRows ] = useState( [] );
@@ -200,6 +225,9 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 			setHeaders( hdrs );
 			setDataRows( rows.slice( 1 ) );
 			setMapping( initial );
+			setNewCols( {} );
+			setMismatch( {} );
+			setCheck( null );
 			setStep( 'map' );
 		} catch ( err ) {
 			setError( err.message || __( 'Could not read the file.', 'rayetun-crm' ) );
@@ -209,20 +237,24 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 	const setMap = ( key ) => ( value ) => setMapping( ( m ) => ( { ...m, [ key ]: value } ) );
 	const mapped = ( key ) => mapping[ key ] !== '' && mapping[ key ] !== undefined;
 
-	const run = async () => {
-		// Each contact needs an identifier; rows missing all of them are reported as failed.
-		if ( ! [ 'email', 'company', 'website', 'linkedin' ].some( mapped ) ) {
-			setError( __( 'Map at least one of Email, Company, Website or LinkedIn URL before importing.', 'rayetun-crm' ) );
-			return;
-		}
-		if ( withDeals && ( ! deal.pipeline_id || ! deal.stage_id ) ) {
-			setError( __( 'Choose a pipeline and stage for the new deals.', 'rayetun-crm' ) );
-			return;
-		}
-		setRunning( true );
-		setError( null );
+	const targets = [ ...TARGETS, ...customTargets, ...( withDeals ? [ DEAL_TITLE ] : [] ) ];
 
-		const targets = [ ...TARGETS, ...customTargets, ...( withDeals ? [ DEAL_TITLE ] : [] ) ];
+	// Columns no field takes: the ones with data can become new text fields,
+	// the empty ones are only listed.
+	const used = new Set( targets.filter( ( t ) => mapped( t.key ) ).map( ( t ) => parseInt( mapping[ t.key ], 10 ) ) );
+	const unmatched = headers.map( ( h, i ) => i ).filter( ( i ) => ! used.has( i ) );
+	const hasData = ( i ) => dataRows.some( ( r ) => ( r[ i ] || '' ).trim() !== '' );
+	const filledCols = unmatched.filter( hasData );
+	const emptyCols = unmatched.filter( ( i ) => ! hasData( i ) );
+	const newFieldCols = canManage ? filledCols.filter( ( i ) => newCols[ i ] && newCols[ i ].on ) : [];
+	const newLabel = ( i ) => ( newCols[ i ] && newCols[ i ].label !== undefined ? newCols[ i ].label : prettify( headers[ i ] ) );
+	const toggleNewCol = ( i, on ) => setNewCols( ( c ) => ( { ...c, [ i ]: { label: newLabel( i ), ...c[ i ], on } } ) );
+	const setNewLabel = ( i, label ) => setNewCols( ( c ) => ( { ...c, [ i ]: { ...c[ i ], on: true, label } } ) );
+
+	// A value that doesn't fit a field: leave it empty unless chosen otherwise.
+	const modeFor = ( key ) => mismatch[ key ] || 'empty';
+
+	const buildBody = ( dryRun, choices ) => {
 		const rows = dataRows.map( ( r ) => {
 			const obj = {};
 			targets.forEach( ( t ) => {
@@ -237,10 +269,29 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 					obj[ t.key ] = cell;
 				}
 			} );
+			newFieldCols.forEach( ( i ) => {
+				obj.custom = obj.custom || {};
+				obj.custom[ `new:${ i }` ] = r[ i ] || '';
+			} );
 			return obj;
 		} );
 
-		const body = { rows, duplicate };
+		const mismatchBody = {};
+		customTargets.forEach( ( t ) => {
+			if ( mapped( t.key ) ) {
+				const key = t.key.slice( 7 );
+				mismatchBody[ key ] = choices[ key ] || 'empty';
+			}
+		} );
+
+		const body = {
+			rows,
+			duplicate,
+			dry_run: dryRun,
+			mismatch: mismatchBody,
+			tag_split: tagSplit,
+			new_fields: newFieldCols.map( ( i ) => ( { key: `new:${ i }`, label: newLabel( i ).trim() } ) ),
+		};
 		if ( withDeals ) {
 			body.deal = {
 				pipeline_id: parseInt( deal.pipeline_id, 10 ),
@@ -250,11 +301,21 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 				currency: deal.currency,
 			};
 		}
+		return body;
+	};
 
+	const send = async ( dryRun, choices = mismatch ) => {
+		setRunning( true );
+		setError( null );
 		try {
-			const res = await request( 'contacts/import', 'POST', body );
-			setResult( res );
-			setStep( 'result' );
+			const res = await request( 'contacts/import', 'POST', buildBody( dryRun, choices ) );
+			if ( dryRun ) {
+				setCheck( res );
+				setStep( 'check' );
+			} else {
+				setResult( res );
+				setStep( 'result' );
+			}
 		} catch ( err ) {
 			setError( err.message || __( 'Import failed.', 'rayetun-crm' ) );
 		} finally {
@@ -262,17 +323,76 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 		}
 	};
 
+	const checkFile = () => {
+		// Each contact needs an identifier; rows missing all of them are reported as failed.
+		if ( ! [ 'email', 'company', 'website', 'linkedin' ].some( mapped ) ) {
+			setError( __( 'Map at least one of Email, Company, Website or LinkedIn URL before importing.', 'rayetun-crm' ) );
+			return;
+		}
+		if ( withDeals && ( ! deal.pipeline_id || ! deal.stage_id ) ) {
+			setError( __( 'Choose a pipeline and stage for the new deals.', 'rayetun-crm' ) );
+			return;
+		}
+		if ( newFieldCols.some( ( i ) => newLabel( i ).trim() === '' ) ) {
+			setError( __( 'Give each new field a name.', 'rayetun-crm' ) );
+			return;
+		}
+		send( true );
+	};
+
+	// Changing what happens to a field's values checks the file again.
+	const choose = ( key, mode ) => {
+		const next = { ...mismatch, [ key ]: mode };
+		setMismatch( next );
+		send( true, next );
+	};
+
 	const failed = result && Array.isArray( result.failed ) ? result.failed : [];
+	const checkFailed = check && Array.isArray( check.failed ) ? check.failed : [];
+	const issues = check && Array.isArray( check.issues ) ? check.issues : [];
+	const fieldDef = ( key ) => fields.find( ( f ) => f.field_key === key );
 
 	// The failed rows exactly as they were in the file, plus the reason, so
 	// they can be fixed and imported again.
-	const downloadFailed = () => {
+	const downloadFailed = ( list ) => {
 		downloadCSV(
 			`${ fileName || 'import' }-failed-rows.csv`,
 			[ ...headers, __( 'Import error', 'rayetun-crm' ) ],
-			failed.map( ( f ) => [ ...headers.map( ( h, i ) => ( dataRows[ f.row ] || [] )[ i ] || '' ), f.reason ] )
+			list.map( ( f ) => [ ...headers.map( ( h, i ) => ( dataRows[ f.row ] || [] )[ i ] || '' ), f.reason ] )
 		);
 	};
+
+	const failedList = ( list, label ) => (
+		<div className="rtcrm-failed">
+			<div className="rtcrm-fieldgroup-label">{ label }</div>
+			<ul className="rtcrm-failed__list">
+				{ list.slice( 0, 5 ).map( ( f ) => (
+					<li key={ f.row }>
+						<strong>
+							{ sprintf(
+								/* translators: %d: line number in the CSV file (header is line 1). */
+								__( 'Line %d:', 'rayetun-crm' ),
+								f.row + 2
+							) }
+						</strong>{ ' ' }
+						{ f.reason }
+					</li>
+				) ) }
+			</ul>
+			{ list.length > 5 && (
+				<p className="rtcrm-sub">
+					{ sprintf(
+						/* translators: %d: number of further items not listed. */
+						_n( 'and %d more.', 'and %d more.', list.length - 5, 'rayetun-crm' ),
+						list.length - 5
+					) }
+				</p>
+			) }
+			<button type="button" className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => downloadFailed( list ) }>
+				{ __( 'Download failed rows (CSV)', 'rayetun-crm' ) }
+			</button>
+		</div>
+	);
 
 	return (
 		<div className="rtcrm-slideover" role="dialog" aria-modal="true" aria-labelledby="rtcrm-import-title">
@@ -307,6 +427,16 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 							{ TARGETS.map( ( t ) => (
 								<MapRow key={ t.key } label={ t.label } value={ mapping[ t.key ] } headers={ headers } onChange={ setMap( t.key ) } />
 							) ) }
+							{ mapped( 'tags' ) && (
+								<label className="rtcrm-map__row rtcrm-map__row--sub">
+									<span>{ __( 'Split tags', 'rayetun-crm' ) }</span>
+									<select value={ tagSplit } onChange={ ( e ) => setTagSplit( e.target.value ) }>
+										<option value="comma">{ __( 'At commas', 'rayetun-crm' ) }</option>
+										<option value="semicolon">{ __( 'At semicolons', 'rayetun-crm' ) }</option>
+										<option value="none">{ __( 'Don’t split: one tag per cell', 'rayetun-crm' ) }</option>
+									</select>
+								</label>
+							) }
 
 							{ customTargets.length > 0 && (
 								<>
@@ -315,9 +445,67 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 										<MapRow key={ t.key } label={ t.label } value={ mapping[ t.key ] } headers={ headers } onChange={ setMap( t.key ) } />
 									) ) }
 									<p className="rtcrm-field-hint rtcrm-field-hint--flow">
-										{ __( 'A row whose value isn’t one of a field’s options is not imported; it’s listed in the failed rows with the reason.', 'rayetun-crm' ) }
+										{ __( 'When you check the file, values that don’t fit a field are listed and you choose what happens to them.', 'rayetun-crm' ) }
 									</p>
 								</>
+							) }
+
+							{ unmatched.length > 0 && (
+								<div className="rtcrm-newcols">
+									<div className="rtcrm-fieldgroup-label">{ __( 'Columns not imported', 'rayetun-crm' ) }</div>
+									{ filledCols.length > 0 && ! canManage && (
+										<p className="rtcrm-field-hint rtcrm-field-hint--flow">
+											{ sprintf(
+												/* translators: %s: comma-separated column names. */
+												__( 'No field takes these columns, so they are left out: %s.', 'rayetun-crm' ),
+												filledCols.map( ( i ) => headers[ i ] ).join( ', ' )
+											) }
+										</p>
+									) }
+									{ filledCols.length > 0 && canManage && (
+										<>
+											<p className="rtcrm-field-hint rtcrm-field-hint--flow">
+												{ __( 'No field takes these columns. Tick one to keep it as a new text field on each contact.', 'rayetun-crm' ) }
+											</p>
+											{ filledCols.map( ( i ) => {
+												const on = !! ( newCols[ i ] && newCols[ i ].on );
+												return (
+													<div className="rtcrm-newcol" key={ i }>
+														<label className="rtcrm-check">
+															<input type="checkbox" checked={ on } onChange={ ( e ) => toggleNewCol( i, e.target.checked ) } />
+															<span>
+																{ sprintf(
+																	/* translators: %s: column name from the file. */
+																	__( 'Import “%s” as a new text field', 'rayetun-crm' ),
+																	headers[ i ]
+																) }
+															</span>
+														</label>
+														{ on && (
+															<label className="rtcrm-newcol__name">
+																<span>{ __( 'Field name', 'rayetun-crm' ) }</span>
+																<input type="text" value={ newLabel( i ) } onChange={ ( e ) => setNewLabel( i, e.target.value ) } />
+															</label>
+														) }
+													</div>
+												);
+											} ) }
+										</>
+									) }
+									{ emptyCols.length > 0 && (
+										<p className="rtcrm-field-hint rtcrm-field-hint--flow">
+											{ sprintf(
+												/* translators: %s: comma-separated column names. */
+												__( 'Empty in every row: %s.', 'rayetun-crm' ),
+												emptyCols.map( ( i ) => headers[ i ] || sprintf(
+													/* translators: %d: column number. */
+													__( 'column %d', 'rayetun-crm' ),
+													i + 1
+												) ).join( ', ' )
+											) }
+										</p>
+									) }
+								</div>
 							) }
 
 							<div className="rtcrm-fieldgroup-label">{ __( 'Existing contacts', 'rayetun-crm' ) }</div>
@@ -403,6 +591,121 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 						</div>
 					) }
 
+					{ step === 'check' && check && (
+						<div className="rtcrm-check-result" aria-busy={ running }>
+							<p className="rtcrm-sub">{ __( 'Nothing has been saved yet. This is what importing the file would do:', 'rayetun-crm' ) }</p>
+							<ul className="rtcrm-facts">
+								<li><span>{ __( 'New contacts', 'rayetun-crm' ) }</span><strong>{ check.created }</strong></li>
+								{ duplicate === 'update'
+									? <li><span>{ __( 'Existing contacts updated', 'rayetun-crm' ) }</span><strong>{ check.updated }</strong></li>
+									: <li><span>{ __( 'Already in the CRM, skipped', 'rayetun-crm' ) }</span><strong>{ check.skipped }</strong></li> }
+								<li><span>{ __( 'Rows not imported', 'rayetun-crm' ) }</span><strong>{ check.errors }</strong></li>
+								{ withDeals && <li><span>{ __( 'New deals', 'rayetun-crm' ) }</span><strong>{ check.deals || 0 }</strong></li> }
+							</ul>
+
+							{ issues.map( ( issue ) => {
+								const def = fieldDef( issue.field_key );
+								const mode = modeFor( issue.field_key );
+								const name = `rtcrm-mismatch-${ issue.field_key }`;
+								const canAdd = canManage && issue.type === 'select';
+								return (
+									<fieldset className="rtcrm-issue" key={ issue.field_key } disabled={ running }>
+										<legend>
+											{ sprintf(
+												/* translators: 1: field name, 2: number of rows. */
+												_n( '%1$s: %2$d row has a value that doesn’t fit', '%1$s: %2$d rows have a value that doesn’t fit', issue.rows, 'rayetun-crm' ),
+												issue.label,
+												issue.rows
+											) }
+										</legend>
+										<p className="rtcrm-field-hint">
+											{ issue.values > issue.examples.length
+												? sprintf(
+													/* translators: 1: quoted example values, 2: number of different values. */
+													__( 'For example %1$s (%2$d different values).', 'rayetun-crm' ),
+													quoted( issue.examples ),
+													issue.values
+												)
+												: sprintf(
+													/* translators: %s: quoted values. */
+													__( 'Values: %s.', 'rayetun-crm' ),
+													quoted( issue.examples )
+												) }
+											{ def && def.type === 'select' && def.options.length > 0 && ' ' + sprintf(
+												/* translators: %s: comma-separated options of the field. */
+												__( 'The field’s options are: %s.', 'rayetun-crm' ),
+												def.options.join( ', ' )
+											) }
+										</p>
+										<label className="rtcrm-check">
+											<input type="radio" name={ name } checked={ mode === 'empty' } onChange={ () => choose( issue.field_key, 'empty' ) } />
+											<span>{ __( 'Leave the field empty and import the row', 'rayetun-crm' ) }</span>
+										</label>
+										{ canAdd && (
+											<label className="rtcrm-check">
+												<input type="radio" name={ name } checked={ mode === 'add' } onChange={ () => choose( issue.field_key, 'add' ) } />
+												<span>
+													{ sprintf(
+														/* translators: %d: number of new options. */
+														_n( 'Add the value as a new option (%d new option)', 'Add the values as new options (%d new options)', issue.values, 'rayetun-crm' ),
+														issue.values
+													) }
+												</span>
+											</label>
+										) }
+										<label className="rtcrm-check">
+											<input type="radio" name={ name } checked={ mode === 'skip' } onChange={ () => choose( issue.field_key, 'skip' ) } />
+											<span>{ __( 'Don’t import these rows', 'rayetun-crm' ) }</span>
+										</label>
+										{ mode === 'add' && check.new_options && check.new_options[ issue.field_key ] && (
+											<p className="rtcrm-field-hint">
+												{ sprintf(
+													/* translators: %s: comma-separated new options. */
+													__( 'New options: %s', 'rayetun-crm' ),
+													quoted( check.new_options[ issue.field_key ].slice( 0, 10 ) )
+												) }
+												{ check.new_options[ issue.field_key ].length > 10 && ' ' + sprintf(
+													/* translators: %d: number of further items not listed. */
+													_n( 'and %d more.', 'and %d more.', check.new_options[ issue.field_key ].length - 10, 'rayetun-crm' ),
+													check.new_options[ issue.field_key ].length - 10
+												) }
+											</p>
+										) }
+									</fieldset>
+								);
+							} ) }
+
+							{ newFieldCols.length > 0 && (
+								<>
+									<div className="rtcrm-fieldgroup-label">{ __( 'New text fields', 'rayetun-crm' ) }</div>
+									<p className="rtcrm-field-hint rtcrm-field-hint--flow">{ newFieldCols.map( ( i ) => newLabel( i ).trim() ).join( ', ' ) }</p>
+								</>
+							) }
+
+							{ check.new_tags_total > 0 && (
+								<>
+									<div className="rtcrm-fieldgroup-label">
+										{ sprintf(
+											/* translators: %d: number of tags. */
+											_n( '%d new tag', '%d new tags', check.new_tags_total, 'rayetun-crm' ),
+											check.new_tags_total
+										) }
+									</div>
+									<p className="rtcrm-field-hint rtcrm-field-hint--flow">
+										{ check.new_tags.slice( 0, 10 ).map( ( t ) => t.name ).join( ', ' ) }
+										{ check.new_tags_total > 10 && ' ' + sprintf(
+											/* translators: %d: number of further items not listed. */
+											_n( 'and %d more.', 'and %d more.', check.new_tags_total - 10, 'rayetun-crm' ),
+											check.new_tags_total - 10
+										) }
+									</p>
+								</>
+							) }
+
+							{ checkFailed.length > 0 && failedList( checkFailed, __( 'Rows that won’t be imported', 'rayetun-crm' ) ) }
+						</div>
+					) }
+
 					{ step === 'result' && result && (
 						<div className="rtcrm-result">
 							<ul className="rtcrm-facts">
@@ -413,37 +716,37 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 								{ withDeals && <li><span>{ __( 'Deals created', 'rayetun-crm' ) }</span><strong>{ result.deals || 0 }</strong></li> }
 							</ul>
 
-							{ failed.length > 0 && (
-								<div className="rtcrm-failed">
-									<div className="rtcrm-fieldgroup-label">{ __( 'Rows not imported', 'rayetun-crm' ) }</div>
-									<ul className="rtcrm-failed__list">
-										{ failed.slice( 0, 5 ).map( ( f ) => (
-											<li key={ f.row }>
-												<strong>
-													{ sprintf(
-														/* translators: %d: line number in the CSV file (header is line 1). */
-														__( 'Line %d:', 'rayetun-crm' ),
-														f.row + 2
-													) }
-												</strong>{ ' ' }
-												{ f.reason }
-											</li>
-										) ) }
-									</ul>
-									{ failed.length > 5 && (
-										<p className="rtcrm-sub">
-											{ sprintf(
-												/* translators: %d: number of further failed rows. */
-												_n( 'and %d more.', 'and %d more.', failed.length - 5, 'rayetun-crm' ),
-												failed.length - 5
-											) }
-										</p>
+							{ ( result.fields_created || [] ).length > 0 && (
+								<p className="rtcrm-field-hint rtcrm-field-hint--flow">
+									{ sprintf(
+										/* translators: %s: comma-separated field names. */
+										__( 'New fields: %s.', 'rayetun-crm' ),
+										result.fields_created.join( ', ' )
 									) }
-									<button type="button" className="rtcrm-btn rtcrm-btn--ghost" onClick={ downloadFailed }>
-										{ __( 'Download failed rows (CSV)', 'rayetun-crm' ) }
-									</button>
-								</div>
+								</p>
 							) }
+							{ Object.keys( result.new_options || {} ).map( ( key ) => (
+								<p className="rtcrm-field-hint rtcrm-field-hint--flow" key={ key }>
+									{ sprintf(
+										/* translators: 1: field name, 2: comma-separated options. */
+										__( 'Options added to %1$s: %2$s.', 'rayetun-crm' ),
+										( fieldDef( key ) || { label: key } ).label,
+										result.new_options[ key ].join( ', ' )
+									) }
+								</p>
+							) ) }
+							{ ( result.issues || [] ).filter( ( i ) => i.mode === 'empty' ).map( ( i ) => (
+								<p className="rtcrm-field-hint rtcrm-field-hint--flow" key={ i.field_key }>
+									{ sprintf(
+										/* translators: 1: field name, 2: number of rows. */
+										_n( '%1$s was left empty on %2$d row.', '%1$s was left empty on %2$d rows.', i.rows, 'rayetun-crm' ),
+										i.label,
+										i.rows
+									) }
+								</p>
+							) ) }
+
+							{ failed.length > 0 && failedList( failed, __( 'Rows not imported', 'rayetun-crm' ) ) }
 						</div>
 					) }
 				</div>
@@ -455,8 +758,18 @@ export default function ImportDialog( { fields = [], canDeals = false, onClose, 
 							<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setStep( 'upload' ) } disabled={ running }>
 								{ __( 'Back', 'rayetun-crm' ) }
 							</button>
-							<button className="rtcrm-btn rtcrm-btn--primary" onClick={ run } disabled={ running }>
-								{ running ? __( 'Importing…', 'rayetun-crm' ) : __( 'Import', 'rayetun-crm' ) }
+							<button className="rtcrm-btn rtcrm-btn--primary" onClick={ checkFile } disabled={ running }>
+								{ running ? __( 'Checking…', 'rayetun-crm' ) : __( 'Check file', 'rayetun-crm' ) }
+							</button>
+						</>
+					) }
+					{ step === 'check' && (
+						<>
+							<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setStep( 'map' ) } disabled={ running }>
+								{ __( 'Back', 'rayetun-crm' ) }
+							</button>
+							<button className="rtcrm-btn rtcrm-btn--primary" onClick={ () => send( false ) } disabled={ running || ! check || ( check.created + check.updated ) === 0 }>
+								{ running ? __( 'Working…', 'rayetun-crm' ) : __( 'Import', 'rayetun-crm' ) }
 							</button>
 						</>
 					) }

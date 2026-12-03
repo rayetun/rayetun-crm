@@ -305,6 +305,7 @@ final class Rayetun_CRM_Rest_Contacts {
 	 * POST /contacts/import.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Deals, dry run, mismatch handling, tag splitting, new fields.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -325,7 +326,22 @@ final class Rayetun_CRM_Rest_Contacts {
 		// Optional: create a deal for each new contact ({pipeline_id, stage_id, title, value, currency}).
 		$deal = isset( $body['deal'] ) && is_array( $body['deal'] ) ? $body['deal'] : array();
 
-		$result = Rayetun_CRM_Contacts::import_rows( $rows, $duplicate, $deal );
+		// Optional (1.1.0): dry_run, mismatch {field_key: skip|empty|add},
+		// tag_split (comma|semicolon|none), new_fields [{key: 'new:{n}', label}].
+		$options = array(
+			'dry_run'    => ! empty( $body['dry_run'] ),
+			'mismatch'   => isset( $body['mismatch'] ) && is_array( $body['mismatch'] ) ? $body['mismatch'] : array(),
+			'tag_split'  => isset( $body['tag_split'] ) && is_string( $body['tag_split'] ) ? $body['tag_split'] : 'comma',
+			'new_fields' => isset( $body['new_fields'] ) && is_array( $body['new_fields'] ) ? $body['new_fields'] : array(),
+		);
+
+		// Changing the fields themselves (new fields, new options) is for
+		// whoever manages the CRM's settings, even on a dry run.
+		if ( ( $options['new_fields'] || in_array( 'add', $options['mismatch'], true ) ) && ! current_user_can( Rayetun_CRM_Capabilities::MANAGE ) ) {
+			return new WP_Error( 'rayetun_crm_import_fields_forbidden', __( 'Only someone who manages the CRM settings can add fields or options during an import.', 'rayetun-crm' ), array( 'status' => 403 ) );
+		}
+
+		$result = Rayetun_CRM_Contacts::import_rows( $rows, $duplicate, $deal, $options );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}

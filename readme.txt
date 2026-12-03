@@ -218,6 +218,8 @@ This plugin does not connect to any external services. All data stays in your ow
 * New: Log activity done outside WordPress (email, LinkedIn, phone, video call, Upwork, or other), with a backdated time and an optional follow-up task. Contacts show "Last contacted" and "Last reply", and a **No reply after 4 days** filter can be saved as a view.
 * New: The deal panel has an Activity section, and activity can be logged from a deal.
 * New: CSV import into custom fields, a "Full name" column, duplicate matching by website domain or company name, an optional deal for each new contact, and a download of the rows that failed with the reason.
+* New: "Check file" before a CSV import shows what would be created, updated, skipped or rejected, and which new tags it would add, without saving anything.
+* New: When a value doesn't fit a custom field, choose per field: leave it empty, add it as a new option (administrators), or skip the row. Unmatched columns can be imported as new text fields (administrators), and tags can be split at commas, at semicolons, or not at all.
 * New: Stage history on every deal, and a funnel report split by tag or a dropdown field, with a date range and CSV export.
 * New: `rayetun_crm_capture_lead()` function and `rayetun_crm_capture_lead` action to send leads from any form or code, optionally with a deal.
 * New: Developer hooks: `rayetun_crm_tag_added`, `rayetun_crm_tag_removed`, `rayetun_crm_task_completed`, `rayetun_crm_deal_won`, `rayetun_crm_deal_lost`, `rayetun_crm_contact_deleted`, `rayetun_crm_deal_deleted`, `rayetun_crm_contacts_merged`, `rayetun_crm_activity_logged`, and `rayetun_crm_activity_deleted`. New public method `Rayetun_CRM_Contacts::remove_tags()`.

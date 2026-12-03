@@ -512,15 +512,16 @@ final class Rayetun_CRM_Contacts {
 	}
 
 	/**
-	 * Imports an array of mapped rows.
+	 * Imports an array of mapped rows, or checks them without saving.
 	 *
 	 * Each row is a map of contact field => value. Besides the contact fields
 	 * it may carry:
-	 * - `tags`: a comma-separated string;
+	 * - `tags`: a string split into tags per `$options['tag_split']`;
 	 * - `full_name`: split on the first space into first/last name, unless
 	 *   those are mapped too;
 	 * - `custom`: a map of custom field_key => value, checked against the
-	 *   field (a value that isn't a select option rejects the row);
+	 *   field; what happens to a value that doesn't fit is set per field in
+	 *   `$options['mismatch']`. Keys `new:{n}` refer to `$options['new_fields']`;
 	 * - `deal_title`: the deal title for this row, when deals are created.
 	 *
 	 * Duplicates match by email; a row without an email matches by website
@@ -528,7 +529,9 @@ final class Rayetun_CRM_Contacts {
 	 * $duplicate. On update, empty cells leave existing values alone.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Email is optional; custom fields, deals, per-row failures.
+	 * @since 1.1.0 Email is optional; custom fields, deals, per-row failures,
+	 *              and `$options` (dry run, mismatch handling, tag splitting,
+	 *              new text fields).
 	 *
 	 * @param array  $rows      Mapped rows.
 	 * @param string $duplicate 'skip' or 'update'.
@@ -543,22 +546,94 @@ final class Rayetun_CRM_Contacts {
 	 *     @type float  $value       Deal value. Default 0.
 	 *     @type string $currency    Currency symbol or code.
 	 * }
-	 * @return array|WP_Error {created, updated, skipped, errors, deals, failed}; `failed`
-	 *                        lists each rejected row as {row: 0-based index in $rows, reason}.
+	 * @param array  $options {
+	 *     Optional.
+	 *
+	 *     @type bool     $dry_run    Check the rows and report, without saving anything. Default false.
+	 *     @type string[] $mismatch   field_key => what to do with a value that doesn't fit the field:
+	 *                                'skip' (don't import the row; the default), 'empty' (import
+	 *                                the row without that value) or 'add' (select fields: add the
+	 *                                value as a new option).
+	 *     @type string   $tag_split  'comma' (default), 'semicolon' or 'none' (one tag per cell).
+	 *     @type array[]  $new_fields Text fields to create first: list of {key: 'new:{n}', label}.
+	 * }
+	 * @return array|WP_Error {created, updated, skipped, errors, deals, failed, dry_run, issues,
+	 *                        new_tags, new_tags_total, new_options, fields_created}. `failed` lists each rejected
+	 *                        row as {row: 0-based index in $rows, reason}; `issues` lists, per
+	 *                        field, the rows whose value didn't fit and what was done.
 	 */
-	public static function import_rows( array $rows, $duplicate = 'skip', array $deal = array() ) {
+	public static function import_rows( array $rows, $duplicate = 'skip', array $deal = array(), array $options = array() ) {
 		$deal = $deal ? self::import_deal_settings( $deal ) : array();
 		if ( is_wp_error( $deal ) ) {
 			return $deal;
 		}
 
-		$created = 0;
-		$updated = 0;
-		$skipped = 0;
-		$deals   = 0;
-		$failed  = array();
+		$options = self::import_options( $options );
+		if ( is_wp_error( $options ) ) {
+			return $options;
+		}
 
-		foreach ( array_values( $rows ) as $index => $raw ) {
+		$dry  = $options['dry_run'];
+		$rows = array_values( $rows );
+		$defs = array();
+		foreach ( Rayetun_CRM_Custom_Fields::definitions( 'contact' ) as $def ) {
+			$defs[ $def['field_key'] ] = $def;
+		}
+
+		// New text fields: created before the rows (not on a dry run), and
+		// the rows' `new:{n}` keys renamed to the real field keys.
+		$new_keys       = array();
+		$fields_created = array();
+		foreach ( $options['new_fields'] as $new ) {
+			if ( $dry ) {
+				$new_keys[ $new['key'] ] = '';
+				continue;
+			}
+			$field_id = Rayetun_CRM_Custom_Fields::create_field( array( 'label' => $new['label'], 'type' => 'text', 'entity' => 'contact' ) );
+			if ( is_wp_error( $field_id ) ) {
+				return $field_id;
+			}
+			$def                     = Rayetun_CRM_Custom_Fields::get_definition( $field_id );
+			$new_keys[ $new['key'] ] = $def['field_key'];
+			$fields_created[]        = $def['label'];
+		}
+
+		// "Add as new options": collect every value that isn't an option yet.
+		$new_options = array();
+		foreach ( $options['mismatch'] as $key => $mode ) {
+			if ( 'add' !== $mode || ! isset( $defs[ $key ] ) ) {
+				continue;
+			}
+			$values = array();
+			foreach ( $rows as $raw ) {
+				if ( is_array( $raw ) && isset( $raw['custom'][ $key ] ) && is_scalar( $raw['custom'][ $key ] ) ) {
+					$values[] = $raw['custom'][ $key ];
+				}
+			}
+			$missing = Rayetun_CRM_Custom_Fields::missing_options( $defs[ $key ], $values );
+			if ( ! $missing ) {
+				continue;
+			}
+			if ( ! $dry ) {
+				$missing = Rayetun_CRM_Custom_Fields::add_options( $defs[ $key ]['id'], $missing );
+			}
+			$new_options[ $key ] = $missing;
+		}
+
+		$created  = 0;
+		$updated  = 0;
+		$skipped  = 0;
+		$deals    = 0;
+		$failed   = array();
+		$issues   = array();
+		$new_tags = array();
+		$seen     = array(
+			'email'   => array(),
+			'domain'  => array(),
+			'company' => array(),
+		);
+
+		foreach ( $rows as $index => $raw ) {
 			if ( ! is_array( $raw ) ) {
 				$failed[] = array(
 					'row'    => $index,
@@ -592,7 +667,7 @@ final class Rayetun_CRM_Contacts {
 			}
 
 			if ( isset( $fields['tags'] ) ) {
-				$fields['tags'] = array_values( array_filter( array_map( 'trim', explode( ',', $fields['tags'] ) ) ) );
+				$fields['tags'] = self::split_import_tags( $fields['tags'], $options['tag_split'] );
 			}
 
 			$email_raw = isset( $fields['email'] ) ? $fields['email'] : '';
@@ -606,30 +681,68 @@ final class Rayetun_CRM_Contacts {
 				continue;
 			}
 
+			// Values for new text fields always fit. On a dry run there is no
+			// field yet, so they are only counted as fine.
+			$new_values = array();
+			foreach ( $new_keys as $tmp => $real ) {
+				$value = isset( $custom[ $tmp ] ) && is_scalar( $custom[ $tmp ] ) ? trim( sanitize_text_field( wp_unslash( (string) $custom[ $tmp ] ) ) ) : '';
+				if ( '' !== $value && '' !== $real ) {
+					$new_values[ $real ] = $value;
+				}
+				unset( $custom[ $tmp ] );
+			}
+
+			// Values added as options on a dry run aren't options yet: accept
+			// them here, but keep them in the report so the choice can change.
 			$checked = Rayetun_CRM_Custom_Fields::check_import_values( $custom );
-			if ( $checked['errors'] ) {
+			if ( $dry ) {
+				foreach ( $checked['invalid'] as $key => $value ) {
+					if ( isset( $new_options[ $key ] ) && in_array( strtolower( $value ), array_map( 'strtolower', $new_options[ $key ] ), true ) ) {
+						self::note_import_issue( $issues, $defs[ $key ], $value, 'add' );
+						unset( $checked['errors'][ $key ], $checked['invalid'][ $key ] );
+					}
+				}
+			}
+
+			$reject = array();
+			foreach ( $checked['errors'] as $key => $message ) {
+				$mode = isset( $options['mismatch'][ $key ] ) ? $options['mismatch'][ $key ] : 'skip';
+				if ( 'empty' !== $mode ) {
+					$mode     = 'skip';
+					$reject[] = $message;
+				}
+				self::note_import_issue( $issues, $defs[ $key ], $checked['invalid'][ $key ], $mode );
+			}
+			if ( $reject ) {
 				$failed[] = array(
 					'row'    => $index,
-					'reason' => implode( ' ', $checked['errors'] ),
+					'reason' => implode( ' ', $reject ),
 				);
 				continue;
 			}
-			if ( $checked['values'] ) {
-				$fields['custom'] = $checked['values'];
+			if ( $checked['values'] || $new_values ) {
+				$fields['custom'] = array_merge( $checked['values'], $new_values );
 			}
 
-			$existing = self::match_for_import(
-				$email,
-				isset( $fields['website'] ) ? $fields['website'] : '',
-				isset( $fields['company'] ) ? $fields['company'] : ''
-			);
+			$website  = isset( $fields['website'] ) ? $fields['website'] : '';
+			$company  = isset( $fields['company'] ) ? $fields['company'] : '';
+			$existing = self::match_for_import( $email, $website, $company );
+
+			// A dry run saves nothing, so rows earlier in the file that would be
+			// created have to be matched here instead of in the database.
+			if ( ! $existing && $dry ) {
+				$domain   = self::normalize_domain( $website );
+				$existing = ( '' !== $email && isset( $seen['email'][ strtolower( $email ) ] ) )
+					|| ( '' === $email && '' !== $domain && isset( $seen['domain'][ $domain ] ) )
+					|| ( '' === $email && '' === $domain && '' !== $company && isset( $seen['company'][ strtolower( $company ) ] ) );
+			}
 
 			if ( $existing ) {
 				if ( 'update' !== $duplicate ) {
 					$skipped++;
 					continue;
 				}
-				$result = self::update( $existing, $fields );
+				$result = $dry ? true : self::update( $existing, $fields );
 				if ( is_wp_error( $result ) ) {
 					$failed[] = array(
 						'row'    => $index,
@@ -637,7 +750,26 @@ final class Rayetun_CRM_Contacts {
 					);
 				} else {
 					$updated++;
+					self::note_new_tags( $new_tags, isset( $fields['tags'] ) ? $fields['tags'] : array() );
 				}
+				continue;
+			}
+
+			if ( $dry ) {
+				if ( '' === $email && '' === $company && '' === $website && empty( $fields['linkedin'] ) ) {
+					$failed[] = array(
+						'row'    => $index,
+						'reason' => self::identity_error()->get_error_message(),
+					);
+					continue;
+				}
+				$created++;
+				$deals += $deal ? 1 : 0;
+				$seen['email'][ strtolower( $email ) ]     = true;
+				$seen['domain'][ self::normalize_domain( $website ) ] = true;
+				$seen['company'][ strtolower( $company ) ] = true;
+				unset( $seen['email'][''], $seen['domain'][''], $seen['company'][''] );
+				self::note_new_tags( $new_tags, isset( $fields['tags'] ) ? $fields['tags'] : array() );
 				continue;
 			}
 
@@ -665,14 +797,183 @@ final class Rayetun_CRM_Contacts {
 			}
 		}
 
-		return array(
-			'created' => $created,
-			'updated' => $updated,
-			'skipped' => $skipped,
-			'errors'  => count( $failed ),
-			'deals'   => $deals,
-			'failed'  => $failed,
+		$tag_list = array_values( array_filter( $new_tags ) );
+		usort(
+			$tag_list,
+			function ( $a, $b ) {
+				return $b['count'] - $a['count'];
+			}
 		);
+
+		foreach ( $issues as $key => $issue ) {
+			unset( $issues[ $key ]['seen'] );
+		}
+
+		return array(
+			'created'        => $created,
+			'updated'        => $updated,
+			'skipped'        => $skipped,
+			'errors'         => count( $failed ),
+			'deals'          => $deals,
+			'failed'         => $failed,
+			'dry_run'        => $dry,
+			'issues'         => array_values( $issues ),
+			'new_tags'       => array_slice( $tag_list, 0, 30 ),
+			'new_tags_total' => count( $tag_list ),
+			'new_options'    => $new_options,
+			'fields_created' => $fields_created,
+		);
+	}
+
+	/**
+	 * Validates and normalizes the options of an import.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array $options Raw options (see import_rows()).
+	 * @return array|WP_Error
+	 */
+	private static function import_options( array $options ) {
+		$out = array(
+			'dry_run'    => ! empty( $options['dry_run'] ),
+			'mismatch'   => array(),
+			'tag_split'  => 'comma',
+			'new_fields' => array(),
+		);
+
+		if ( isset( $options['tag_split'] ) && in_array( $options['tag_split'], array( 'comma', 'semicolon', 'none' ), true ) ) {
+			$out['tag_split'] = $options['tag_split'];
+		}
+
+		$defs = array();
+		foreach ( Rayetun_CRM_Custom_Fields::definitions( 'contact' ) as $def ) {
+			$defs[ $def['field_key'] ] = $def;
+		}
+
+		if ( isset( $options['mismatch'] ) && is_array( $options['mismatch'] ) ) {
+			foreach ( $options['mismatch'] as $key => $mode ) {
+				$key = sanitize_key( $key );
+				if ( ! isset( $defs[ $key ] ) || ! in_array( $mode, array( 'skip', 'empty', 'add' ), true ) ) {
+					continue;
+				}
+				// Only a select field has options to add to.
+				$out['mismatch'][ $key ] = ( 'add' === $mode && 'select' !== $defs[ $key ]['type'] ) ? 'skip' : $mode;
+			}
+		}
+
+		if ( isset( $options['new_fields'] ) && is_array( $options['new_fields'] ) ) {
+			$labels = array();
+			foreach ( $options['new_fields'] as $new ) {
+				$key   = is_array( $new ) && isset( $new['key'] ) ? (string) $new['key'] : '';
+				$label = is_array( $new ) && isset( $new['label'] ) ? trim( sanitize_text_field( wp_unslash( (string) $new['label'] ) ) ) : '';
+				if ( ! preg_match( '/^new:\d+$/', $key ) ) {
+					continue;
+				}
+				if ( '' === $label ) {
+					return new WP_Error( 'rayetun_crm_import_field_label', __( 'Give each new field a name.', 'rayetun-crm' ), array( 'status' => 400 ) );
+				}
+				if ( Rayetun_CRM_Custom_Fields::find_by_label( $label ) || isset( $labels[ strtolower( $label ) ] ) ) {
+					return new WP_Error(
+						'rayetun_crm_import_field_exists',
+						/* translators: %s: field name. */
+						sprintf( __( 'There is already a field called “%s”. Choose that field for the column, or give the new field another name.', 'rayetun-crm' ), $label ),
+						array( 'status' => 400 )
+					);
+				}
+				$labels[ strtolower( $label ) ] = true;
+				$out['new_fields'][]            = array(
+					'key'   => $key,
+					'label' => $label,
+				);
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Splits an imported tags cell.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $cell  The cell.
+	 * @param string $split 'comma', 'semicolon' or 'none'.
+	 * @return string[]
+	 */
+	private static function split_import_tags( $cell, $split ) {
+		if ( 'none' === $split ) {
+			$parts = array( $cell );
+		} else {
+			$parts = explode( 'semicolon' === $split ? ';' : ',', $cell );
+		}
+
+		return array_values( array_filter( array_map( 'trim', $parts ), 'strlen' ) );
+	}
+
+	/**
+	 * Records a value that didn't fit its field, for the import report.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array  $issues Report, by field_key (changed in place).
+	 * @param array  $def    Field definition.
+	 * @param string $value  The value as given.
+	 * @param string $mode   What was done: 'skip', 'empty' or 'add'.
+	 * @return void
+	 */
+	private static function note_import_issue( array &$issues, array $def, $value, $mode ) {
+		$key = $def['field_key'];
+		if ( ! isset( $issues[ $key ] ) ) {
+			$issues[ $key ] = array(
+				'field_key' => $key,
+				'label'     => $def['label'],
+				'type'      => $def['type'],
+				'mode'      => $mode,
+				'rows'      => 0,
+				'values'    => 0,
+				'examples'  => array(),
+				'seen'      => array(),
+			);
+		}
+
+		$issues[ $key ]['rows']++;
+		$lower = strtolower( $value );
+		if ( ! isset( $issues[ $key ]['seen'][ $lower ] ) ) {
+			$issues[ $key ]['seen'][ $lower ] = true;
+			$issues[ $key ]['values']++;
+			if ( count( $issues[ $key ]['examples'] ) < 3 ) {
+				$issues[ $key ]['examples'][] = $value;
+			}
+		}
+	}
+
+	/**
+	 * Counts tags an import would create (ones that don't exist yet).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array    $new_tags By slug: {name, count} for a new tag, null for one that
+	 *                           exists (changed in place).
+	 * @param string[] $names    The row's tags.
+	 * @return void
+	 */
+	private static function note_new_tags( array &$new_tags, array $names ) {
+		foreach ( array_unique( $names ) as $name ) {
+			$name = sanitize_text_field( $name );
+			$slug = sanitize_title( $name );
+			if ( '' === $name || '' === $slug ) {
+				continue;
+			}
+			if ( ! array_key_exists( $slug, $new_tags ) ) {
+				$new_tags[ $slug ] = self::tag_for_name( $name, false ) ? null : array(
+					'name'  => $name,
+					'count' => 0,
+				);
+			}
+			if ( null !== $new_tags[ $slug ] ) {
+				$new_tags[ $slug ]['count']++;
+			}
+		}
 	}
 
 	/**

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-01T14:31:46+00:00\n"
+"POT-Creation-Date: 2026-12-03T13:51:25+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rayetun-crm\n"
@@ -46,13 +46,13 @@ msgstr ""
 #: includes/class-rayetun-crm-activities.php:129
 #: includes/class-rayetun-crm-contacts.php:270
 #: includes/class-rayetun-crm-contacts.php:369
-#: includes/class-rayetun-crm-contacts.php:1063
+#: includes/class-rayetun-crm-contacts.php:1364
 #: includes/class-rayetun-crm-email.php:205
 #: includes/rest/class-rayetun-crm-rest-contacts.php:270
-#: includes/rest/class-rayetun-crm-rest-contacts.php:377
-#: includes/rest/class-rayetun-crm-rest-contacts.php:433
-#: includes/rest/class-rayetun-crm-rest-contacts.php:475
-#: includes/rest/class-rayetun-crm-rest-contacts.php:589
+#: includes/rest/class-rayetun-crm-rest-contacts.php:393
+#: includes/rest/class-rayetun-crm-rest-contacts.php:449
+#: includes/rest/class-rayetun-crm-rest-contacts.php:491
+#: includes/rest/class-rayetun-crm-rest-contacts.php:605
 msgid "Contact not found."
 msgstr ""
 
@@ -147,82 +147,93 @@ msgstr ""
 msgid "Could not delete the contact. Nothing was changed."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:565
+#: includes/class-rayetun-crm-contacts.php:640
 msgid "The row could not be read."
 msgstr ""
 
 #. translators: %s: the email value from the file.
-#: includes/class-rayetun-crm-contacts.php:604
+#: includes/class-rayetun-crm-contacts.php:679
 #, php-format
 msgid "“%s” is not a valid email address."
 msgstr ""
 
 #. translators: %s: reason the deal failed.
-#: includes/class-rayetun-crm-contacts.php:660
+#: includes/class-rayetun-crm-contacts.php:792
 #, php-format
 msgid "The contact was created, but not its deal: %s"
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:688
+#: includes/class-rayetun-crm-contacts.php:873
+#: src/views/import-dialog.js:337
+msgid "Give each new field a name."
+msgstr ""
+
+#. translators: %s: field name.
+#: includes/class-rayetun-crm-contacts.php:879
+#, php-format
+msgid "There is already a field called “%s”. Choose that field for the column, or give the new field another name."
+msgstr ""
+
+#: includes/class-rayetun-crm-contacts.php:989
 msgid "Turn on the Sales pipeline module to create deals on import."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:695
+#: includes/class-rayetun-crm-contacts.php:996
 msgid "Choose a pipeline for the new deals."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:698
+#: includes/class-rayetun-crm-contacts.php:999
 msgid "Choose a stage in that pipeline for the new deals."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:703
+#: includes/class-rayetun-crm-contacts.php:1004
 msgid "The deal value must be zero or more."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:1021
+#: includes/class-rayetun-crm-contacts.php:1322
 msgid "Could not merge the contacts. Nothing was changed."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:1056
+#: includes/class-rayetun-crm-contacts.php:1357
 msgid "A contact cannot be merged with itself."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:1167
+#: includes/class-rayetun-crm-contacts.php:1468
 msgid "No contacts were selected."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:1184
+#: includes/class-rayetun-crm-contacts.php:1485
 msgid "Invalid status."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:1196
+#: includes/class-rayetun-crm-contacts.php:1497
 msgid "No tags were provided."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:1207
+#: includes/class-rayetun-crm-contacts.php:1508
 msgid "Unknown bulk action."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:1307
+#: includes/class-rayetun-crm-contacts.php:1608
 msgid "Add at least an email, company, website or LinkedIn URL."
 msgstr ""
 
 #. translators: %s: name of the contact that already has the email.
-#: includes/class-rayetun-crm-contacts.php:1326
+#: includes/class-rayetun-crm-contacts.php:1627
 #, php-format
 msgid "This email already belongs to %s."
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:1327
+#: includes/class-rayetun-crm-contacts.php:1628
 msgid "another contact"
 msgstr ""
 
-#: includes/class-rayetun-crm-contacts.php:1353
+#: includes/class-rayetun-crm-contacts.php:1654
 msgid "That email address is not valid."
 msgstr ""
 
 #. translators: %d: contact ID.
-#: includes/class-rayetun-crm-contacts.php:1659
+#: includes/class-rayetun-crm-contacts.php:1960
 #, php-format
 msgid "Contact #%d"
 msgstr ""
@@ -237,31 +248,31 @@ msgid "Field not found."
 msgstr ""
 
 #. translators: 1: field label, 2: the value, 3: comma-separated allowed options.
-#: includes/class-rayetun-crm-custom-fields.php:290
+#: includes/class-rayetun-crm-custom-fields.php:292
 #, php-format
 msgid "%1$s: “%2$s” is not one of the options (%3$s)."
 msgstr ""
 
 #. translators: 1: field label, 2: the value.
-#: includes/class-rayetun-crm-custom-fields.php:296
+#: includes/class-rayetun-crm-custom-fields.php:298
 #, php-format
 msgid "%1$s: “%2$s” is not a number."
 msgstr ""
 
 #. translators: 1: field label, 2: the value.
-#: includes/class-rayetun-crm-custom-fields.php:302
+#: includes/class-rayetun-crm-custom-fields.php:304
 #, php-format
 msgid "%1$s: “%2$s” is not a date in YYYY-MM-DD format."
 msgstr ""
 
 #. translators: 1: field label, 2: the value.
-#: includes/class-rayetun-crm-custom-fields.php:313
+#: includes/class-rayetun-crm-custom-fields.php:315
 #, php-format
 msgid "%1$s: “%2$s” is not yes or no."
 msgstr ""
 
 #. translators: 1: field label, 2: the value.
-#: includes/class-rayetun-crm-custom-fields.php:320
+#: includes/class-rayetun-crm-custom-fields.php:322
 #, php-format
 msgid "%1$s: “%2$s” is not a web address."
 msgstr ""
@@ -347,27 +358,27 @@ msgstr ""
 
 #: includes/class-rayetun-crm-forms.php:182
 #: src/views/contact-panel.js:641
-#: src/views/import-dialog.js:15
+#: src/views/import-dialog.js:17
 msgid "First name"
 msgstr ""
 
 #: includes/class-rayetun-crm-forms.php:187
 #: src/views/contact-panel.js:645
-#: src/views/import-dialog.js:16
+#: src/views/import-dialog.js:18
 msgid "Last name"
 msgstr ""
 
 #: includes/class-rayetun-crm-forms.php:194
 #: includes/class-rayetun-crm-modules.php:92
 #: src/views/contact-panel.js:651
-#: src/views/import-dialog.js:13
+#: src/views/import-dialog.js:15
 #: src/views/timeline.js:8
 msgid "Email"
 msgstr ""
 
 #: includes/class-rayetun-crm-forms.php:200
 #: src/views/contact-panel.js:660
-#: src/views/import-dialog.js:17
+#: src/views/import-dialog.js:19
 msgid "Phone"
 msgstr ""
 
@@ -604,15 +615,19 @@ msgstr ""
 msgid "Order #%s"
 msgstr ""
 
-#: includes/rest/class-rayetun-crm-rest-contacts.php:318
+#: includes/rest/class-rayetun-crm-rest-contacts.php:319
 msgid "No rows to import."
 msgstr ""
 
-#: includes/rest/class-rayetun-crm-rest-contacts.php:322
+#: includes/rest/class-rayetun-crm-rest-contacts.php:323
 msgid "Import at most 2000 rows per request."
 msgstr ""
 
-#: includes/rest/class-rayetun-crm-rest-contacts.php:353
+#: includes/rest/class-rayetun-crm-rest-contacts.php:341
+msgid "Only someone who manages the CRM settings can add fields or options during an import."
+msgstr ""
+
+#: includes/rest/class-rayetun-crm-rest-contacts.php:369
 msgid "You are not allowed to delete contacts."
 msgstr ""
 
@@ -687,7 +702,7 @@ msgstr ""
 
 #: src/app.js:23
 #: src/views/funnel-report.js:123
-#: src/views/import-dialog.js:349
+#: src/views/import-dialog.js:537
 msgid "Pipeline"
 msgstr ""
 
@@ -725,7 +740,7 @@ msgstr ""
 
 #: src/app.js:110
 #: src/views/contact-panel.js:877
-#: src/views/contacts.js:395
+#: src/views/contacts.js:397
 #: src/views/dashboard.js:83
 #: src/views/funnel-report.js:155
 #: src/views/modules.js:81
@@ -882,7 +897,7 @@ msgstr ""
 
 #: src/views/contact-panel.js:487
 #: src/views/deal-panel.js:133
-#: src/views/import-dialog.js:283
+#: src/views/import-dialog.js:403
 #: src/views/log-activity.js:125
 #: src/views/task-panel.js:83
 msgid "Close"
@@ -930,7 +945,7 @@ msgstr ""
 #: src/views/contact-panel.js:842
 #: src/views/contact-panel.js:897
 #: src/views/deal-panel.js:218
-#: src/views/import-dialog.js:470
+#: src/views/import-dialog.js:783
 #: src/views/log-activity.js:220
 #: src/views/task-panel.js:144
 msgid "Cancel"
@@ -951,7 +966,7 @@ msgstr ""
 #: src/views/contact-panel.js:579
 #: src/views/contact-panel.js:712
 #: src/views/contacts.js:16
-#: src/views/import-dialog.js:21
+#: src/views/import-dialog.js:23
 #: src/views/task-panel.js:115
 #: src/views/tasks.js:100
 msgid "Status"
@@ -1002,17 +1017,17 @@ msgid "Optional. A contact needs at least an email, company, website or LinkedIn
 msgstr ""
 
 #: src/views/contact-panel.js:664
-#: src/views/import-dialog.js:18
+#: src/views/import-dialog.js:20
 msgid "Company"
 msgstr ""
 
 #: src/views/contact-panel.js:671
-#: src/views/import-dialog.js:19
+#: src/views/import-dialog.js:21
 msgid "Website"
 msgstr ""
 
 #: src/views/contact-panel.js:675
-#: src/views/import-dialog.js:20
+#: src/views/import-dialog.js:22
 msgid "LinkedIn URL"
 msgstr ""
 
@@ -1038,14 +1053,14 @@ msgstr ""
 
 #: src/views/contact-panel.js:720
 #: src/views/contacts.js:17
-#: src/views/import-dialog.js:22
+#: src/views/import-dialog.js:24
 #: src/views/reports.js:38
 msgid "Source"
 msgstr ""
 
 #: src/views/contact-panel.js:726
 #: src/views/contacts.js:19
-#: src/views/import-dialog.js:23
+#: src/views/import-dialog.js:25
 msgid "Tags"
 msgstr ""
 
@@ -1054,7 +1069,7 @@ msgid "Comma separated"
 msgstr ""
 
 #: src/views/contact-panel.js:737
-#: src/views/import-dialog.js:313
+#: src/views/import-dialog.js:443
 #: src/views/settings.js:83
 msgid "Custom fields"
 msgstr ""
@@ -1128,7 +1143,7 @@ msgid "No activity yet."
 msgstr ""
 
 #: src/views/contact-panel.js:892
-#: src/views/contacts.js:359
+#: src/views/contacts.js:361
 #: src/views/deal-panel.js:213
 #: src/views/email-templates.js:88
 #: src/views/settings.js:120
@@ -1163,143 +1178,143 @@ msgstr ""
 msgid "Added"
 msgstr ""
 
-#: src/views/contacts.js:114
+#: src/views/contacts.js:116
 msgid "Name this view"
 msgstr ""
 
-#: src/views/contacts.js:122
+#: src/views/contacts.js:124
 msgid "Could not save the view."
 msgstr ""
 
-#: src/views/contacts.js:129
+#: src/views/contacts.js:131
 msgid "Delete this saved view?"
 msgstr ""
 
-#: src/views/contacts.js:139
+#: src/views/contacts.js:141
 msgid "Could not delete the view."
 msgstr ""
 
-#: src/views/contacts.js:156
+#: src/views/contacts.js:158
 msgid "Failed to load contacts."
 msgstr ""
 
 #. translators: %d: number of contacts.
-#: src/views/contacts.js:196
+#: src/views/contacts.js:198
 #, js-format
 msgid "Delete %d selected contact(s)? This cannot be undone."
 msgstr ""
 
-#: src/views/contacts.js:211
+#: src/views/contacts.js:213
 msgid "Bulk action failed."
 msgstr ""
 
-#: src/views/contacts.js:233
+#: src/views/contacts.js:235
 msgid "Export failed."
 msgstr ""
 
-#: src/views/contacts.js:254
+#: src/views/contacts.js:256
 msgid "All contacts"
 msgstr ""
 
-#: src/views/contacts.js:263
+#: src/views/contacts.js:265
 msgid "Delete view"
 msgstr ""
 
-#: src/views/contacts.js:267
+#: src/views/contacts.js:269
 msgid "+ Save view"
 msgstr ""
 
-#: src/views/contacts.js:277
+#: src/views/contacts.js:279
 msgid "Search name, email, company or website…"
 msgstr ""
 
-#: src/views/contacts.js:286
+#: src/views/contacts.js:288
 #: src/views/tasks.js:77
 msgid "All statuses"
 msgstr ""
 
-#: src/views/contacts.js:296
+#: src/views/contacts.js:298
 msgid "Missing email"
 msgstr ""
 
 #. translators: %d: number of days.
-#: src/views/contacts.js:306
+#: src/views/contacts.js:308
 #, js-format
 msgid "No reply after %d day"
 msgid_plural "No reply after %d days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/contacts.js:312
+#: src/views/contacts.js:314
 msgid "Exporting…"
 msgstr ""
 
-#: src/views/contacts.js:312
+#: src/views/contacts.js:314
 msgid "Export"
 msgstr ""
 
-#: src/views/contacts.js:316
-#: src/views/import-dialog.js:459
+#: src/views/contacts.js:318
+#: src/views/import-dialog.js:772
 msgid "Import"
 msgstr ""
 
-#: src/views/contacts.js:321
+#: src/views/contacts.js:323
 msgid "+ Add contact"
 msgstr ""
 
 #. translators: %d: number selected.
-#: src/views/contacts.js:333
+#: src/views/contacts.js:335
 #, js-format
 msgid "%d selected"
 msgid_plural "%d selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/contacts.js:342
+#: src/views/contacts.js:344
 msgid "Set status"
 msgstr ""
 
-#: src/views/contacts.js:348
+#: src/views/contacts.js:350
 msgid "Tag(s), comma separated"
 msgstr ""
 
-#: src/views/contacts.js:353
+#: src/views/contacts.js:355
 msgid "Add tag"
 msgstr ""
 
-#: src/views/contacts.js:363
+#: src/views/contacts.js:365
 msgid "Clear"
 msgstr ""
 
-#: src/views/contacts.js:374
+#: src/views/contacts.js:376
 msgid "Select all"
 msgstr ""
 
-#: src/views/contacts.js:398
+#: src/views/contacts.js:400
 msgid "No contacts yet."
 msgstr ""
 
-#: src/views/contacts.js:404
+#: src/views/contacts.js:406
 msgid "Select contact"
 msgstr ""
 
-#: src/views/contacts.js:419
+#: src/views/contacts.js:421
 msgid "No email"
 msgstr ""
 
 #. translators: %d: total contacts.
-#: src/views/contacts.js:450
+#: src/views/contacts.js:452
 #, js-format
 msgid "%d contact"
 msgid_plural "%d contacts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/contacts.js:455
+#: src/views/contacts.js:457
 msgid "Prev"
 msgstr ""
 
-#: src/views/contacts.js:457
+#: src/views/contacts.js:459
 msgid "Next"
 msgstr ""
 
@@ -1439,25 +1454,25 @@ msgid "Edit deal"
 msgstr ""
 
 #: src/views/deal-panel.js:140
-#: src/views/import-dialog.js:26
+#: src/views/import-dialog.js:28
 msgid "Deal title"
 msgstr ""
 
 #: src/views/deal-panel.js:146
-#: src/views/import-dialog.js:388
+#: src/views/import-dialog.js:576
 #: src/views/reports.js:41
 msgid "Value"
 msgstr ""
 
 #: src/views/deal-panel.js:150
-#: src/views/import-dialog.js:392
+#: src/views/import-dialog.js:580
 msgid "Currency"
 msgstr ""
 
 #: src/views/deal-panel.js:157
 #: src/views/funnel-report.js:105
 #: src/views/funnel-report.js:179
-#: src/views/import-dialog.js:363
+#: src/views/import-dialog.js:551
 #: src/views/reports.js:41
 msgid "Stage"
 msgstr ""
@@ -1622,163 +1637,331 @@ msgstr ""
 msgid "Stage history recorded since %1$s; earlier deals are approximate (%2$d here: only their stage on that day is known)."
 msgstr ""
 
-#: src/views/import-dialog.js:14
+#: src/views/import-dialog.js:16
 msgid "Full name (split into first and last)"
 msgstr ""
 
-#: src/views/import-dialog.js:117
+#: src/views/import-dialog.js:138
 msgid "— Not mapped —"
 msgstr ""
 
 #. translators: 1: field label, 2: comma-separated options.
-#: src/views/import-dialog.js:146
+#: src/views/import-dialog.js:171
 #, js-format
 msgid "%1$s (%2$s)"
 msgstr ""
 
-#: src/views/import-dialog.js:184
+#: src/views/import-dialog.js:209
 msgid "The file has no data rows."
 msgstr ""
 
-#: src/views/import-dialog.js:205
+#: src/views/import-dialog.js:233
 msgid "Could not read the file."
 msgstr ""
 
-#: src/views/import-dialog.js:215
-msgid "Map at least one of Email, Company, Website or LinkedIn URL before importing."
-msgstr ""
-
-#: src/views/import-dialog.js:219
-msgid "Choose a pipeline and stage for the new deals."
-msgstr ""
-
-#: src/views/import-dialog.js:259
+#: src/views/import-dialog.js:320
 msgid "Import failed."
 msgstr ""
 
-#: src/views/import-dialog.js:272
-msgid "Import error"
-msgstr ""
-
-#: src/views/import-dialog.js:282
-msgid "Import contacts from CSV"
-msgstr ""
-
-#: src/views/import-dialog.js:291
-msgid "Choose a .csv file. The first row should be column headers."
-msgstr ""
-
-#. translators: %d: number of rows.
-#: src/views/import-dialog.js:301
-#, js-format
-msgid "%d row detected. Match your columns to contact fields."
-msgid_plural "%d rows detected. Match your columns to contact fields."
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/views/import-dialog.js:306
-msgid "Contact fields"
-msgstr ""
-
-#: src/views/import-dialog.js:318
-msgid "A row whose value isn’t one of a field’s options is not imported; it’s listed in the failed rows with the reason."
-msgstr ""
-
-#: src/views/import-dialog.js:323
-msgid "Existing contacts"
-msgstr ""
-
-#: src/views/import-dialog.js:325
-msgid "Matched by email, or by website domain and then company name when a row has no email."
-msgstr ""
-
 #: src/views/import-dialog.js:329
-msgid "Skip existing contacts"
+msgid "Map at least one of Email, Company, Website or LinkedIn URL before importing."
 msgstr ""
 
 #: src/views/import-dialog.js:333
-msgid "Update existing contacts (empty cells keep the current value)"
+msgid "Choose a pipeline and stage for the new deals."
 msgstr ""
 
-#: src/views/import-dialog.js:340
-msgid "Also create a deal for each new contact"
-msgstr ""
-
-#: src/views/import-dialog.js:343
-msgid "Loading pipelines…"
-msgstr ""
-
-#: src/views/import-dialog.js:372
-msgid "Deal title from a column"
-msgstr ""
-
-#: src/views/import-dialog.js:374
-msgid "Title when that column is empty"
-msgstr ""
-
-#: src/views/import-dialog.js:374
-msgid "Deal title pattern"
-msgstr ""
-
-#: src/views/import-dialog.js:383
-msgid "Use {company}, {name}, {first_name}, {last_name}, {website} or {email}."
-msgstr ""
-
-#: src/views/import-dialog.js:397
-msgid "Deals are only created for new contacts, not for existing ones that are skipped or updated."
-msgstr ""
-
-#: src/views/import-dialog.js:409
-msgid "Created"
-msgstr ""
-
-#: src/views/import-dialog.js:410
-msgid "Updated"
-msgstr ""
-
-#: src/views/import-dialog.js:411
-msgid "Skipped"
-msgstr ""
-
-#: src/views/import-dialog.js:412
-msgid "Errors"
-msgstr ""
-
-#: src/views/import-dialog.js:413
-msgid "Deals created"
-msgstr ""
-
-#: src/views/import-dialog.js:418
-msgid "Rows not imported"
+#: src/views/import-dialog.js:360
+msgid "Import error"
 msgstr ""
 
 #. translators: %d: line number in the CSV file (header is line 1).
-#: src/views/import-dialog.js:425
+#: src/views/import-dialog.js:374
 #, js-format
 msgid "Line %d:"
 msgstr ""
 
-#. translators: %d: number of further failed rows.
-#: src/views/import-dialog.js:437
+#. translators: %d: number of further items not listed.
+#: src/views/import-dialog.js:386
+#: src/views/import-dialog.js:669
+#: src/views/import-dialog.js:698
 #, js-format
 msgid "and %d more."
 msgid_plural "and %d more."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/import-dialog.js:443
+#: src/views/import-dialog.js:392
 msgid "Download failed rows (CSV)"
 msgstr ""
 
-#: src/views/import-dialog.js:456
+#: src/views/import-dialog.js:402
+msgid "Import contacts from CSV"
+msgstr ""
+
+#: src/views/import-dialog.js:411
+msgid "Choose a .csv file. The first row should be column headers."
+msgstr ""
+
+#. translators: %d: number of rows.
+#: src/views/import-dialog.js:421
+#, js-format
+msgid "%d row detected. Match your columns to contact fields."
+msgid_plural "%d rows detected. Match your columns to contact fields."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/import-dialog.js:426
+msgid "Contact fields"
+msgstr ""
+
+#: src/views/import-dialog.js:432
+msgid "Split tags"
+msgstr ""
+
+#: src/views/import-dialog.js:434
+msgid "At commas"
+msgstr ""
+
+#: src/views/import-dialog.js:435
+msgid "At semicolons"
+msgstr ""
+
+#: src/views/import-dialog.js:436
+msgid "Don’t split: one tag per cell"
+msgstr ""
+
+#: src/views/import-dialog.js:448
+msgid "When you check the file, values that don’t fit a field are listed and you choose what happens to them."
+msgstr ""
+
+#: src/views/import-dialog.js:455
+msgid "Columns not imported"
+msgstr ""
+
+#. translators: %s: comma-separated column names.
+#: src/views/import-dialog.js:460
+#, js-format
+msgid "No field takes these columns, so they are left out: %s."
+msgstr ""
+
+#: src/views/import-dialog.js:468
+msgid "No field takes these columns. Tick one to keep it as a new text field on each contact."
+msgstr ""
+
+#. translators: %s: column name from the file.
+#: src/views/import-dialog.js:479
+#, js-format
+msgid "Import “%s” as a new text field"
+msgstr ""
+
+#: src/views/import-dialog.js:486
+msgid "Field name"
+msgstr ""
+
+#. translators: %s: comma-separated column names.
+#: src/views/import-dialog.js:499
+#, js-format
+msgid "Empty in every row: %s."
+msgstr ""
+
+#. translators: %d: column number.
+#: src/views/import-dialog.js:502
+#, js-format
+msgid "column %d"
+msgstr ""
+
+#: src/views/import-dialog.js:511
+msgid "Existing contacts"
+msgstr ""
+
+#: src/views/import-dialog.js:513
+msgid "Matched by email, or by website domain and then company name when a row has no email."
+msgstr ""
+
+#: src/views/import-dialog.js:517
+msgid "Skip existing contacts"
+msgstr ""
+
+#: src/views/import-dialog.js:521
+msgid "Update existing contacts (empty cells keep the current value)"
+msgstr ""
+
+#: src/views/import-dialog.js:528
+msgid "Also create a deal for each new contact"
+msgstr ""
+
+#: src/views/import-dialog.js:531
+msgid "Loading pipelines…"
+msgstr ""
+
+#: src/views/import-dialog.js:560
+msgid "Deal title from a column"
+msgstr ""
+
+#: src/views/import-dialog.js:562
+msgid "Title when that column is empty"
+msgstr ""
+
+#: src/views/import-dialog.js:562
+msgid "Deal title pattern"
+msgstr ""
+
+#: src/views/import-dialog.js:571
+msgid "Use {company}, {name}, {first_name}, {last_name}, {website} or {email}."
+msgstr ""
+
+#: src/views/import-dialog.js:585
+msgid "Deals are only created for new contacts, not for existing ones that are skipped or updated."
+msgstr ""
+
+#: src/views/import-dialog.js:596
+msgid "Nothing has been saved yet. This is what importing the file would do:"
+msgstr ""
+
+#: src/views/import-dialog.js:598
+msgid "New contacts"
+msgstr ""
+
+#: src/views/import-dialog.js:600
+msgid "Existing contacts updated"
+msgstr ""
+
+#: src/views/import-dialog.js:601
+msgid "Already in the CRM, skipped"
+msgstr ""
+
+#: src/views/import-dialog.js:602
+#: src/views/import-dialog.js:749
+msgid "Rows not imported"
+msgstr ""
+
+#: src/views/import-dialog.js:603
+msgid "New deals"
+msgstr ""
+
+#. translators: 1: field name, 2: number of rows.
+#: src/views/import-dialog.js:616
+#, js-format
+msgid "%1$s: %2$d row has a value that doesn’t fit"
+msgid_plural "%1$s: %2$d rows have a value that doesn’t fit"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: quoted example values, 2: number of different values.
+#: src/views/import-dialog.js:625
+#, js-format
+msgid "For example %1$s (%2$d different values)."
+msgstr ""
+
+#. translators: %s: quoted values.
+#: src/views/import-dialog.js:631
+#, js-format
+msgid "Values: %s."
+msgstr ""
+
+#. translators: %s: comma-separated options of the field.
+#: src/views/import-dialog.js:636
+#, js-format
+msgid "The field’s options are: %s."
+msgstr ""
+
+#: src/views/import-dialog.js:642
+msgid "Leave the field empty and import the row"
+msgstr ""
+
+#. translators: %d: number of new options.
+#: src/views/import-dialog.js:650
+#, js-format
+msgid "Add the value as a new option (%d new option)"
+msgid_plural "Add the values as new options (%d new options)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/import-dialog.js:658
+msgid "Don’t import these rows"
+msgstr ""
+
+#. translators: %s: comma-separated new options.
+#: src/views/import-dialog.js:664
+#, js-format
+msgid "New options: %s"
+msgstr ""
+
+#: src/views/import-dialog.js:680
+msgid "New text fields"
+msgstr ""
+
+#. translators: %d: number of tags.
+#: src/views/import-dialog.js:690
+#, js-format
+msgid "%d new tag"
+msgid_plural "%d new tags"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/import-dialog.js:705
+msgid "Rows that won’t be imported"
+msgstr ""
+
+#: src/views/import-dialog.js:712
+msgid "Created"
+msgstr ""
+
+#: src/views/import-dialog.js:713
+msgid "Updated"
+msgstr ""
+
+#: src/views/import-dialog.js:714
+msgid "Skipped"
+msgstr ""
+
+#: src/views/import-dialog.js:715
+msgid "Errors"
+msgstr ""
+
+#: src/views/import-dialog.js:716
+msgid "Deals created"
+msgstr ""
+
+#. translators: %s: comma-separated field names.
+#: src/views/import-dialog.js:723
+#, js-format
+msgid "New fields: %s."
+msgstr ""
+
+#. translators: 1: field name, 2: comma-separated options.
+#: src/views/import-dialog.js:732
+#, js-format
+msgid "Options added to %1$s: %2$s."
+msgstr ""
+
+#. translators: 1: field name, 2: number of rows.
+#: src/views/import-dialog.js:742
+#, js-format
+msgid "%1$s was left empty on %2$d row."
+msgid_plural "%1$s was left empty on %2$d rows."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/import-dialog.js:759
+#: src/views/import-dialog.js:769
 msgid "Back"
 msgstr ""
 
-#: src/views/import-dialog.js:459
-msgid "Importing…"
+#: src/views/import-dialog.js:762
+msgid "Checking…"
 msgstr ""
 
-#: src/views/import-dialog.js:465
+#: src/views/import-dialog.js:762
+msgid "Check file"
+msgstr ""
+
+#: src/views/import-dialog.js:772
+msgid "Working…"
+msgstr ""
+
+#: src/views/import-dialog.js:778
 msgid "Done"
 msgstr ""
 

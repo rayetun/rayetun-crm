@@ -984,3 +984,15 @@
 .rtcrm-failed { margin-top: 16px; }
 .rtcrm-failed__list { margin: 0 0 10px; padding-left: 18px; font-size: 13px; color: var( --rtcrm-text ); }
 .rtcrm-failed__list li { margin-bottom: 4px; }
+.rtcrm-map__row--sub > span { padding-left: 14px; color: var( --rtcrm-muted ); }
+.rtcrm-newcols { margin-top: 16px; }
+.rtcrm-newcol { margin-bottom: 8px; }
+.rtcrm-newcol__name { display: flex; align-items: center; gap: 10px; margin: 6px 0 0 26px; font-size: 13px; color: var( --rtcrm-muted ); }
+.rtcrm-newcol__name input {
+	flex: 1 1 auto; height: 32px; padding: 0 10px; border: 1px solid var( --rtcrm-border );
+	border-radius: 8px; background: var( --rtcrm-surface ); color: var( --rtcrm-text ); font-size: 14px;
+}
+.rtcrm-check-result[aria-busy="true"] { opacity: 0.6; }
+.rtcrm-issue { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var( --rtcrm-border ); border-radius: 10px; }
+.rtcrm-issue legend { padding: 0 4px; font-size: 14px; font-weight: 600; color: var( --rtcrm-text ); }
+.rtcrm-issue .rtcrm-field-hint { margin: 0 0 6px; }
