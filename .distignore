@@ -12,3 +12,6 @@ phpcs.xml.dist
 .editorconfig
 .gitignore
 webpack.config.js
+/design
+/tools
+/screenshots

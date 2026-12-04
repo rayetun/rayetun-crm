@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Listing screenshots</title>
+<style>
+	/*
+	 * WordPress.org listing screenshots, all designed at one size and rendered
+	 * one per hash: screenshots.html#1, #2 ...
+	 *
+	 *   node render.js "design/screenshots.html#1" .wordpress-org/screenshot-1.png 1600 1000 1
+	 *
+	 * Copy this into the plugin's repo as design/screenshots.html. Then:
+	 *   1. Set the colour tokens to the plugin's banner colours.
+	 *   2. Put the banner's fonts in design/fonts/ (local files, never a CDN).
+	 *   3. Point SRC at the raw captures from capture.js, and set SCALE to the
+	 *      deviceScaleFactor they were taken at.
+	 *   4. Write one SHOTS entry per screenshot, in the readme's caption order.
+	 *
+	 * Wide screens get the words above and a window that runs off the bottom
+	 * edge. Tall screens and phones get the words on the left.
+	 */
+	@font-face {
+		font-family: "Display";
+		src: url("fonts/Inter-VariableFont.woff2") format("woff2");
+		font-weight: 100 900;
+	}
+
+	@font-face {
+		font-family: "Text";
+		src: url("fonts/Inter-VariableFont.woff2") format("woff2");
+		font-weight: 100 900;
+	}
+
+	:root {
+		/* RayEtun CRM banner palette (assets/banner.svg). Backgrounds take turns. */
+		--deep: #1e1b39;   /* dark background: the app's navy */
+		--ink: #1e1b39;    /* text on light backgrounds */
+		--soft: #eef0fe;   /* banner lavender */
+		--alt1: #e3e7ff;   /* banner's deeper lavender */
+		--alt2: #e6e1fe;   /* violet tint (banner #C4B5FD) */
+		--alt3: #dcf7ec;   /* green tint (banner #6EE7B7) */
+		--alt4: #2a1d7a;   /* deep indigo, a second dark */
+		--on-dark: #c7cbff; /* the line under the headline on dark */
+	}
+
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+
+	html, body { width: 1600px; height: 1000px; overflow: hidden; }
+
+	body {
+		position: relative;
+		background: var(--bg, var(--soft));
+		color: var(--fg, var(--ink));
+		font-family: "Text", system-ui, sans-serif;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	body.dark { --bg: var(--deep); --fg: #fff; --sub: var(--on-dark); --shadow: rgba(0, 0, 0, 0.5); }
+
+	/* --------------------------------------------------------------- Words */
+	.words { position: absolute; left: 96px; }
+
+	.words h1 {
+		font-family: "Display", system-ui, sans-serif;
+		font-size: 62px;
+		font-weight: 750;
+		line-height: 1.06;
+		letter-spacing: -0.028em;
+		text-wrap: balance;
+	}
+
+	.words p {
+		margin-top: 18px;
+		font-size: 25px;
+		line-height: 1.42;
+		color: var(--sub, var(--ink));
+		opacity: var(--sub-opacity, 0.82);
+		text-wrap: pretty;
+	}
+
+	body.dark .words p { --sub-opacity: 1; }
+
+	.wide .words { top: 78px; width: 1100px; }
+	.wide .words p { max-width: 860px; }
+
+	.split .words { top: 50%; transform: translateY(-50%); width: 500px; }
+
+	/* -------------------------------------------------------------- Window */
+	.win {
+		position: absolute;
+		background: #fff;
+		border-radius: 16px 16px 0 0;
+		overflow: hidden;
+		box-shadow:
+			0 0 0 1px rgba(30, 27, 57, 0.08),
+			0 40px 90px -30px var(--shadow, rgba(42, 29, 122, 0.4));
+	}
+
+	.win__bar {
+		height: 46px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: #f3f4fb;
+		border-bottom: 1px solid #e3e5f2;
+	}
+
+	.win__url {
+		min-width: 380px;
+		padding: 6px 20px;
+		border-radius: 999px;
+		background: #fff;
+		color: #4b4f72;
+		font-size: 15px;
+		text-align: center;
+	}
+
+	/* --------------------------------------------------------------- Phone */
+	.phone {
+		position: absolute;
+		padding: 12px;
+		border-radius: 54px;
+		background: #15132b;
+		box-shadow:
+			0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+			0 40px 80px -24px var(--shadow, rgba(42, 29, 122, 0.45));
+	}
+
+	.phone .view { border-radius: 42px; }
+
+	/* ---------------------------------------------------------------- View */
+	.view { position: relative; overflow: hidden; background: #fff; }
+	.view img { position: absolute; display: block; max-width: none; }
+
+	/* A piece of the screen laid on top, to show what the window cannot fit. */
+	.card {
+		border-radius: 14px;
+		box-shadow:
+			0 0 0 1px rgba(30, 27, 57, 0.1),
+			0 30px 70px -20px var(--shadow, rgba(42, 29, 122, 0.45));
+	}
+</style>
+</head>
+<body>
+<div class="words"><h1></h1><p></p></div>
+<script>
+	window.__ready = false; // render.js waits for true.
+
+	// Raw captures from capture.js, and the deviceScaleFactor they were taken
+	// at. Every size and crop below is in CSS pixels of the capture.
+	const SRC = '../screenshots/listing/';
+	const SCALE = 2;
+
+	// The address in each window's bar: the author's own domain, never a
+	// made-up one. Paths are only illustrations.
+	const SITE = 'rayetun.com';
+	const CRM = SITE + '/wp-admin/admin.php?page=rayetun-crm';
+
+	/*
+	 * One entry per screenshot, in the readme's caption order.
+	 *   layout  'wide'  words above, the window full width, running off the bottom.
+	 *           'split' words on the left; place the window, phones and cards yourself.
+	 *   dark    true for the dark background; bg picks another token: 'alt1'...
+	 *   win     { src, url, crop: { x, y, w }, left, top, width }  (left/top/width: split only)
+	 *   phones  [ { src, left, top } ]  a 390px-wide mobile capture, shown at 316px
+	 *   cards   [ { src, crop: { x, y, w, h }, left, top, width } ]  a piece of a screen, lifted out
+	 */
+	const SHOTS = [
+		{ layout: 'wide', dark: true,
+			title: 'Your sales, at a glance',
+			text: 'Leads this week, open pipeline, revenue and today’s tasks, the moment you open the CRM.',
+			win: { src: 'dashboard', url: CRM, crop: { x: 0, y: 0 } } },
+		{ layout: 'wide', bg: 'soft',
+			title: 'Drag deals through your pipeline',
+			text: 'Stage totals, win rate and days in stage update as you go. Run as many pipelines as you need.',
+			win: { src: 'pipeline', url: CRM, crop: { x: 0, y: 0 } } },
+		{ layout: 'wide', bg: 'alt1',
+			title: 'Every lead in one list',
+			text: 'Status, lead score, tags, last contacted and last reply side by side. Filter, save the view, act in bulk.',
+			win: { src: 'contacts', url: CRM, crop: { x: 0, y: 0 } } },
+		{ layout: 'split', dark: true, bg: 'alt4',
+			title: 'Log every conversation',
+			text: 'Record emails, LinkedIn messages and calls made outside WordPress, link them to a deal and set a follow-up.',
+			win: { src: 'contact', url: CRM, crop: { x: 0, y: 0 }, left: 640, top: 84, width: 430 },
+			cards: [ { src: 'log', crop: { x: 0, y: 0, w: 500, h: 596 }, left: 1010, top: 370, width: 500 } ] },
+		{ layout: 'split', bg: 'soft',
+			title: 'Check a CSV before you import it',
+			text: 'See what would be created, skipped or rejected, and choose what happens to values that don’t fit. Nothing is saved until you say so.',
+			win: { src: 'import', url: CRM, crop: { x: 0, y: 14 }, left: 760, top: 96, width: 700 } },
+		{ layout: 'wide', bg: 'alt2',
+			title: 'See where deals drop off',
+			text: 'The funnel counts the deals that reached each stage. Split it by tag or field and pick a date range.',
+			win: { src: 'funnel', url: CRM + '#reports', crop: { x: 0, y: 0 } } },
+		{ layout: 'wide', dark: true,
+			title: 'Reports you can act on',
+			text: 'Contacts over time, lead sources and deals per stage. Hover for exact numbers, export any of them to CSV.',
+			win: { src: 'reports', url: CRM + '#reports', crop: { x: 0, y: 16 } } },
+		{ layout: 'split', bg: 'alt1',
+			title: 'Capture leads from your site',
+			text: 'Add the lead form with a shortcode or block, or connect Contact Form 7, WPForms or Fluent Forms.',
+			win: { src: 'form', url: SITE + '/start-a-project/', crop: { x: 0, y: 0 }, left: 700, top: 110, width: 640 },
+			cards: [ { src: 'settings', crop: { x: 394, y: 380, w: 320, h: 122 }, left: 1090, top: 800, width: 420 } ] },
+		{ layout: 'wide', bg: 'soft',
+			title: 'Never miss a follow-up',
+			text: 'Due-today, overdue and upcoming tasks with priorities, each linked to the contact it’s about.',
+			win: { src: 'tasks', url: CRM + '#tasks', crop: { x: 0, y: 0 } } },
+		{ layout: 'split', dark: true, bg: 'alt4',
+			title: 'Works on your phone',
+			text: 'The whole CRM fits a small screen, from the dashboard to the pipeline.',
+			phones: [ { src: 'phone', left: 760, top: 150 }, { src: 'phone-pipeline', left: 1140, top: 230 } ] },
+	];
+
+	// A view of a capture: the crop's left and top edge, scaled to fill width.
+	function view( RAW, src, crop, width, height ) {
+		const [ rw, rh ] = RAW[ src ];
+		const cw = crop.w || rw - crop.x;
+		const k = width / cw;
+		const el = document.createElement( 'div' );
+		el.className = 'view';
+		el.style.width = width + 'px';
+		el.style.height = ( height || Math.round( ( rh - crop.y ) * k ) ) + 'px';
+		const img = document.createElement( 'img' );
+		img.src = SRC + src + '.png';
+		img.alt = '';
+		img.style.width = rw * k + 'px';
+		img.style.left = -crop.x * k + 'px';
+		img.style.top = -crop.y * k + 'px';
+		el.appendChild( img );
+		return el;
+	}
+
+	// The size of each capture, read from the file, in CSS pixels.
+	function sizes( shot ) {
+		const srcs = new Set( [ shot.win && shot.win.src, ...( shot.phones || [] ).map( ( p ) => p.src ), ...( shot.cards || [] ).map( ( c ) => c.src ) ].filter( Boolean ) );
+		return Promise.all( [ ...srcs ].map( ( src ) => new Promise( ( resolve ) => {
+			const img = new Image();
+			img.onload = () => resolve( [ src, [ img.naturalWidth / SCALE, img.naturalHeight / SCALE ] ] );
+			img.onerror = () => { console.error( 'missing capture', SRC + src + '.png' ); resolve( [ src, [ 1440, 1000 ] ] ); };
+			img.src = SRC + src + '.png';
+		} ) ) ).then( Object.fromEntries );
+	}
+
+	( async () => {
+		const n = Math.max( 1, Math.min( SHOTS.length, parseInt( location.hash.slice( 1 ), 10 ) || 1 ) );
+		const shot = SHOTS[ n - 1 ];
+		document.body.classList.add( shot.layout );
+		if ( shot.dark ) document.body.classList.add( 'dark' );
+		if ( shot.bg ) document.body.style.setProperty( '--bg', `var(--${ shot.bg })` );
+		document.querySelector( '.words h1' ).textContent = shot.title;
+		document.querySelector( '.words p' ).textContent = shot.text;
+
+		// The window's top depends on how tall the words set, so wait for the fonts.
+		const [ RAW ] = await Promise.all( [ sizes( shot ), document.fonts.ready ] );
+
+		if ( shot.win ) {
+			const w = shot.win;
+			const wide = shot.layout === 'wide';
+			const left = wide ? 96 : w.left;
+			const words = document.querySelector( '.words' ).getBoundingClientRect();
+			const top = wide ? Math.max( 262, Math.round( words.bottom + 34 ) ) : w.top;
+			const width = wide ? 1408 : w.width;
+			const win = document.createElement( 'div' );
+			win.className = 'win';
+			Object.assign( win.style, { left: left + 'px', top: top + 'px', width: width + 'px' } );
+			win.innerHTML = '<div class="win__bar"><span class="win__url"></span></div>';
+			win.querySelector( '.win__url' ).textContent = w.url;
+			// Tall enough to run off the bottom edge.
+			win.appendChild( view( RAW, w.src, w.crop, width, 1000 - top - 46 + 40 ) );
+			document.body.appendChild( win );
+		}
+
+		( shot.cards || [] ).forEach( ( c ) => {
+			const k = c.width / c.crop.w;
+			const card = view( RAW, c.src, c.crop, c.width, Math.round( c.crop.h * k ) );
+			card.classList.add( 'card' );
+			Object.assign( card.style, { position: 'absolute', left: c.left + 'px', top: c.top + 'px' } );
+			document.body.appendChild( card );
+		} );
+
+		( shot.phones || [] ).forEach( ( p ) => {
+			const phone = document.createElement( 'div' );
+			phone.className = 'phone';
+			Object.assign( phone.style, { left: p.left + 'px', top: p.top + 'px' } );
+			phone.appendChild( view( RAW, p.src, { x: 0, y: 0 }, 316, 684 ) );
+			document.body.appendChild( phone );
+		} );
+
+		await Promise.all( [ ...document.images ].map( ( i ) => i.decode().catch( () => {} ) ) );
+		window.__ready = true;
+	} )();
+</script>
+</body>
+</html>

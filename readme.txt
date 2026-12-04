@@ -167,15 +167,16 @@ Post in the [WordPress.org support forum](https://wordpress.org/support/plugin/r
 
 == Screenshots ==
 
-1. Dashboard: leads this week, open pipeline, revenue, hot leads, quick actions, and recent activity.
-2. Contacts: sortable list with heat indicators, tags, saved views, bulk actions, and CSV import/export.
-3. Contact record: summary tiles, custom fields, subscription status, activity timeline, email compose, and purchase history.
-4. Visual pipeline: drag-and-drop Kanban board with stage totals and analytics.
-5. Reports: the funnel report, with the conversion from each stage to the next. Split it by tag or field, filter by date, and export to CSV.
-6. Tasks: due-today, overdue, and upcoming views with priorities.
-7. Settings: Modules toggle.
-8. Settings: Email templates.
-9. Log activity: record an email, message, call, or meeting done outside WordPress, with an optional follow-up task.
+1. Dashboard: leads this week, open pipeline, revenue this month, tasks due today, hot leads, pipeline value by stage and recent activity.
+2. Pipeline: drag deals between stages, with stage totals, win rate, average days to close and days in stage.
+3. Contacts: status, lead score, source, tags, last contacted and last reply, with filters, saved views, bulk actions and CSV import/export.
+4. Log activity: record an email, LinkedIn message, call or meeting done outside WordPress, link it to a deal and set a follow-up task.
+5. CSV import: "Check file" shows what would be created, skipped or rejected, and lets you choose what happens to values that don't fit a field.
+6. Funnel report: the deals that reached each stage, with the conversion from one stage to the next, split by a field.
+7. Reports: contacts added over time, lead sources and deals per stage, each exportable to CSV.
+8. Lead form on your site (shortcode or block). Contact Form 7, WPForms and Fluent Forms can send leads too.
+9. Tasks: due-today, overdue and upcoming follow-ups with priorities, each linked to its contact.
+10. On a phone: the dashboard and the pipeline.
 
 == Development ==
 
@@ -231,7 +232,7 @@ This plugin does not connect to any external services. All data stays in your ow
 * Fix: Editing a contact's company didn't save.
 * Fix: The dashboard's recent-activity feed showed raw type names for some entries.
 * Fix: Report CSV downloads now keep accents and curly quotes when opened in Excel.
-* Fix: The top menu showed a scrollbar on small screens, and the report cards could run off the side of a phone screen.
+* Fix: The top menu showed a scrollbar on small screens, the report cards could run off the side of a phone screen, and phones showed a thin gap at the left edge of the CRM.
 
 = 1.0.0 =
 * Initial release.

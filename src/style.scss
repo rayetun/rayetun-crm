@@ -48,6 +48,11 @@
 	.rtcrm-app {
 		min-height: calc( 100vh - 46px );
 	}
+
+	/* wp-admin's mobile rule (.auto-fold #wpcontent) adds a 10px gutter. */
+	.auto-fold #wpcontent {
+		padding-left: 0;
+	}
 }
 
 /* ---- Top bar ---- */

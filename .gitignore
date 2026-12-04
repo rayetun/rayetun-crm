@@ -12,3 +12,6 @@
 Thumbs.db
 *.log
 /.linktest
+
+# Raw listing-screenshot captures (design/screenshots.html reads them)
+/screenshots
