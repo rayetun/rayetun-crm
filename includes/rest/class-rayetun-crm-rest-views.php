@@ -149,10 +149,12 @@ final class Rayetun_CRM_Rest_Views {
 			'id'      => substr( md5( uniqid( (string) wp_rand(), true ) ), 0, 12 ),
 			'name'    => $name,
 			'filters' => array(
-				'search'  => isset( $filters_in['search'] ) ? sanitize_text_field( wp_unslash( $filters_in['search'] ) ) : '',
-				'status'  => isset( $filters_in['status'] ) ? sanitize_key( $filters_in['status'] ) : '',
-				'orderby' => isset( $filters_in['orderby'] ) ? sanitize_key( $filters_in['orderby'] ) : 'created',
-				'order'   => $order,
+				'search'        => isset( $filters_in['search'] ) ? sanitize_text_field( wp_unslash( $filters_in['search'] ) ) : '',
+				'status'        => isset( $filters_in['status'] ) ? sanitize_key( $filters_in['status'] ) : '',
+				'missing_email' => ! empty( $filters_in['missing_email'] ),
+				'no_reply_days' => isset( $filters_in['no_reply_days'] ) ? min( 365, absint( $filters_in['no_reply_days'] ) ) : 0,
+				'orderby'       => isset( $filters_in['orderby'] ) ? sanitize_key( $filters_in['orderby'] ) : 'created',
+				'order'         => $order,
 			),
 		);
 

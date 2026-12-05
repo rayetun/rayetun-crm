@@ -118,6 +118,84 @@ final class Rayetun_CRM_Rest_Pipeline {
 				'permission_callback' => array( $this, 'can_edit' ),
 			)
 		);
+
+		register_rest_route(
+			$this->namespace,
+			'/deals/(?P<id>\d+)/activities',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_deal_activities' ),
+					'permission_callback' => array( $this, 'can_view' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'log_deal_activity' ),
+					'permission_callback' => array( $this, 'can_edit' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * GET /deals/{id}/activities.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_deal_activities( WP_REST_Request $request ) {
+		$id = (int) $request['id'];
+
+		if ( ! Rayetun_CRM_Deals::get( $id ) ) {
+			return new WP_Error( 'rayetun_crm_deal_not_found', __( 'Deal not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
+		}
+
+		return rest_ensure_response( Rayetun_CRM_Activities::for_deal( $id ) );
+	}
+
+	/**
+	 * POST /deals/{id}/activities: logs an activity on a deal.
+	 *
+	 * The entry also goes on a linked contact's timeline: the contact_id in the
+	 * body when it is linked to the deal, otherwise the deal's first contact.
+	 * A deal without contacts gets a deal-only entry.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function log_deal_activity( WP_REST_Request $request ) {
+		$id   = (int) $request['id'];
+		$deal = Rayetun_CRM_Deals::get( $id );
+
+		if ( ! $deal ) {
+			return new WP_Error( 'rayetun_crm_deal_not_found', __( 'Deal not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
+		}
+
+		$body       = (array) $request->get_json_params();
+		$linked     = wp_list_pluck( (array) $deal['contacts'], 'id' );
+		$wanted     = isset( $body['contact_id'] ) ? absint( $body['contact_id'] ) : 0;
+		$contact_id = in_array( $wanted, $linked, true ) ? $wanted : ( $linked ? (int) $linked[0] : 0 );
+
+		$result = Rayetun_CRM_Activities::log_external( $contact_id, $id, $body );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$response = rest_ensure_response(
+			array(
+				'activity_id' => $result['activity_id'],
+				'task'        => $result['task_id'] ? Rayetun_CRM_Tasks::get( $result['task_id'] ) : null,
+				'contact_id'  => $contact_id,
+				'items'       => Rayetun_CRM_Activities::for_deal( $id ),
+			)
+		);
+		$response->set_status( 201 );
+
+		return $response;
 	}
 
 	/**

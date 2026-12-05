@@ -23,7 +23,7 @@ final class Rayetun_CRM_DB {
 	 *
 	 * @var string
 	 */
-	const DB_VERSION = '1.1.0';
+	const DB_VERSION = '1.2.0';
 
 	/**
 	 * Unprefixed table slugs.
@@ -82,7 +82,97 @@ final class Rayetun_CRM_DB {
 			dbDelta( $sql );
 		}
 
+		self::migrate();
+
 		update_option( 'rayetun_crm_db_version', self::DB_VERSION );
+	}
+
+	/**
+	 * Applies changes dbDelta cannot make on its own.
+	 *
+	 * dbDelta compares column types only, so it never turns an existing
+	 * `NOT NULL` column into a nullable one. Each step checks the live table
+	 * state rather than the stored version, so it is safe to run on every
+	 * create_tables() call (activation, re-activation and upgrades alike).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	private static function migrate() {
+		global $wpdb;
+
+		$contacts = self::table( 'contacts' );
+
+		// Schema 1.2.0: email becomes optional. Many NULLs may share a UNIQUE
+		// column, but many empty strings may not, so empty emails become NULL.
+		$column = $wpdb->get_row( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $contacts, 'email' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		if ( $column && 'NO' === $column->Null ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- MySQL column name.
+			$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY email varchar(191) NULL DEFAULT NULL', $contacts ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+		}
+
+		$wpdb->query( $wpdb->prepare( "UPDATE %i SET email = NULL WHERE email = ''", $contacts ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// 1.1.0: deal stage history starts now. Runs once (the option marks it).
+		if ( false === get_option( 'rayetun_crm_stage_history_since' ) ) {
+			self::backfill_stage_history();
+		}
+	}
+
+	/**
+	 * Gives every existing deal one stage-history entry for its current stage.
+	 *
+	 * Deals from before 1.1.0 have no history, so the funnel report would be
+	 * empty. Only the current stage is known: a deal that is now Lost gets just
+	 * the Lost entry. Entries are dated when the deal entered that stage and
+	 * marked `backfilled`. Deals that already have history are skipped, and
+	 * the option `rayetun_crm_stage_history_since` records when real history
+	 * began, so the report can say which deals are approximate.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	private static function backfill_stage_history() {
+		global $wpdb;
+
+		$activities = self::table( 'activities' );
+
+		$rows = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			"SELECT d.id, d.stage_id, d.stage_since, d.created, s.name FROM %i d LEFT JOIN %i s ON s.id = d.stage_id
+			WHERE NOT EXISTS ( SELECT 1 FROM %i a WHERE a.deal_id = d.id AND a.type = 'deal_stage' )",
+			self::table( 'deals' ),
+			self::table( 'stages' ),
+			$activities
+		) );
+
+		foreach ( (array) $rows as $row ) {
+			$when = ( $row->stage_since && '0000-00-00 00:00:00' !== $row->stage_since ) ? $row->stage_since : $row->created;
+
+			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$activities,
+				array(
+					'contact_id' => 0,
+					'deal_id'    => (int) $row->id,
+					'type'       => 'deal_stage',
+					'data'       => wp_json_encode(
+						array(
+							'from_stage' => 0,
+							'to_stage'   => (int) $row->stage_id,
+							'from_name'  => '',
+							'to_name'    => (string) $row->name,
+							'backfilled' => true,
+						)
+					),
+					'user_id'    => 0,
+					'created'    => $when,
+				),
+				array( '%d', '%d', '%s', '%s', '%d', '%s' )
+			);
+		}
+
+		add_option( 'rayetun_crm_stage_history_since', current_time( 'mysql' ), '', false );
 	}
 
 	/**
@@ -121,12 +211,13 @@ final class Rayetun_CRM_DB {
 
 		$statements[] = "CREATE TABLE {$p}contacts (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-			email varchar(191) NOT NULL DEFAULT '',
+			email varchar(191) NULL DEFAULT NULL,
 			first_name varchar(191) NOT NULL DEFAULT '',
 			last_name varchar(191) NOT NULL DEFAULT '',
 			phone varchar(64) NOT NULL DEFAULT '',
 			company_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			website varchar(191) NOT NULL DEFAULT '',
+			linkedin varchar(191) NOT NULL DEFAULT '',
 			status varchar(20) NOT NULL DEFAULT 'lead',
 			source varchar(191) NOT NULL DEFAULT '',
 			lead_score int(11) NOT NULL DEFAULT 0,
@@ -136,12 +227,15 @@ final class Rayetun_CRM_DB {
 			created datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			updated datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			last_activity datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+			last_contacted datetime NULL DEFAULT NULL,
+			last_reply datetime NULL DEFAULT NULL,
 			PRIMARY KEY  (id),
 			UNIQUE KEY email (email),
 			KEY status (status),
 			KEY lead_score (lead_score),
 			KEY company_id (company_id),
-			KEY created (created)
+			KEY created (created),
+			KEY last_contacted (last_contacted)
 		) $charset;";
 
 		$statements[] = "CREATE TABLE {$p}companies (

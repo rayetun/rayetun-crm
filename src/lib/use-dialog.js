@@ -7,6 +7,9 @@
  *   - closes on Escape,
  *   - restores focus to the element that opened it on unmount.
  *
+ * Dialogs can be stacked (the Log activity dialog opens over a slide-over):
+ * only the topmost one reacts to Escape and Tab.
+ *
  * @param {Function} onClose Called when the user presses Escape.
  * @return {Object} A ref to attach to the dialog's panel element.
  */
@@ -21,6 +24,9 @@ const FOCUSABLE = [
 	'[tabindex]:not([tabindex="-1"])',
 ].join( ',' );
 
+// Open dialogs, innermost last.
+const stack = [];
+
 export default function useDialog( onClose ) {
 	const ref = useRef( null );
 	const closeRef = useRef( onClose );
@@ -28,6 +34,8 @@ export default function useDialog( onClose ) {
 
 	useEffect( () => {
 		const node = ref.current;
+		const token = {};
+		stack.push( token );
 		const previouslyFocused = typeof document !== 'undefined' ? document.activeElement : null;
 
 		const focusable = () => {
@@ -49,6 +57,9 @@ export default function useDialog( onClose ) {
 		}
 
 		const onKeyDown = ( e ) => {
+			if ( stack[ stack.length - 1 ] !== token ) {
+				return;
+			}
 			if ( e.key === 'Escape' ) {
 				e.preventDefault();
 				if ( closeRef.current ) {
@@ -82,6 +93,10 @@ export default function useDialog( onClose ) {
 
 		return () => {
 			document.removeEventListener( 'keydown', onKeyDown, true );
+			const at = stack.indexOf( token );
+			if ( at !== -1 ) {
+				stack.splice( at, 1 );
+			}
 			if ( previouslyFocused && previouslyFocused.focus ) {
 				previouslyFocused.focus();
 			}

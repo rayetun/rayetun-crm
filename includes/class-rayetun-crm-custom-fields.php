@@ -245,6 +245,169 @@ final class Rayetun_CRM_Custom_Fields {
 	}
 
 	/**
+	 * Checks imported custom values against their field definitions.
+	 *
+	 * Unlike save_values(), which quietly blanks a value it can't store, this
+	 * reports each bad value so the import can decide what to do with it.
+	 * Select values match their options case-insensitively and take the
+	 * option's spelling. Empty values and unknown keys are left out.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array  $values Map of field_key => raw value.
+	 * @param string $entity Entity slug. Default 'contact'.
+	 * @return array{values: array<string,string>, errors: array<string,string>, invalid: array<string,string>}
+	 *         `errors` and `invalid` are keyed by field_key: the message, and the value as given.
+	 */
+	public static function check_import_values( array $values, $entity = 'contact' ) {
+		$clean   = array();
+		$errors  = array();
+		$invalid = array();
+
+		foreach ( self::definitions( $entity ) as $def ) {
+			$key = $def['field_key'];
+			if ( ! array_key_exists( $key, $values ) || is_array( $values[ $key ] ) ) {
+				continue;
+			}
+
+			$raw = trim( sanitize_text_field( wp_unslash( (string) $values[ $key ] ) ) );
+			if ( '' === $raw ) {
+				continue;
+			}
+
+			$value = $raw;
+			$error = '';
+
+			switch ( $def['type'] ) {
+				case 'select':
+					$value = '';
+					foreach ( $def['options'] as $option ) {
+						if ( 0 === strcasecmp( $option, $raw ) ) {
+							$value = $option;
+							break;
+						}
+					}
+					if ( '' === $value ) {
+						/* translators: 1: field label, 2: the value, 3: comma-separated allowed options. */
+						$error = sprintf( __( '%1$s: “%2$s” is not one of the options (%3$s).', 'rayetun-crm' ), $def['label'], $raw, implode( ', ', $def['options'] ) );
+					}
+					break;
+				case 'number':
+					if ( ! is_numeric( $raw ) ) {
+						/* translators: 1: field label, 2: the value. */
+						$error = sprintf( __( '%1$s: “%2$s” is not a number.', 'rayetun-crm' ), $def['label'], $raw );
+					}
+					break;
+				case 'date':
+					if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $raw, $m ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+						/* translators: 1: field label, 2: the value. */
+						$error = sprintf( __( '%1$s: “%2$s” is not a date in YYYY-MM-DD format.', 'rayetun-crm' ), $def['label'], $raw );
+					}
+					break;
+				case 'checkbox':
+					$lower = strtolower( $raw );
+					if ( in_array( $lower, array( '1', 'yes', 'y', 'true', 'x' ), true ) ) {
+						$value = '1';
+					} elseif ( in_array( $lower, array( '0', 'no', 'n', 'false' ), true ) ) {
+						$value = '0';
+					} else {
+						/* translators: 1: field label, 2: the value. */
+						$error = sprintf( __( '%1$s: “%2$s” is not yes or no.', 'rayetun-crm' ), $def['label'], $raw );
+					}
+					break;
+				case 'url':
+					$value = esc_url_raw( preg_match( '#^[a-z][a-z0-9+.-]*://#i', $raw ) ? $raw : 'https://' . $raw );
+					if ( '' === $value || ! wp_parse_url( $value, PHP_URL_HOST ) ) {
+						/* translators: 1: field label, 2: the value. */
+						$error = sprintf( __( '%1$s: “%2$s” is not a web address.', 'rayetun-crm' ), $def['label'], $raw );
+					}
+					break;
+			}
+
+			if ( '' !== $error ) {
+				$errors[ $key ]  = $error;
+				$invalid[ $key ] = $raw;
+			} else {
+				$clean[ $key ] = $value;
+			}
+		}
+
+		return array(
+			'values'  => $clean,
+			'errors'  => $errors,
+			'invalid' => $invalid,
+		);
+	}
+
+	/**
+	 * Returns the values of a select field's options that are missing from it,
+	 * matched case-insensitively, in first-seen order and spelling.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array    $def    Field definition.
+	 * @param string[] $values Raw values.
+	 * @return string[]
+	 */
+	public static function missing_options( array $def, array $values ) {
+		$known   = array_map( 'strtolower', $def['options'] );
+		$missing = array();
+
+		foreach ( $values as $value ) {
+			$value = trim( sanitize_text_field( wp_unslash( (string) $value ) ) );
+			$lower = strtolower( $value );
+			if ( '' === $value || in_array( $lower, $known, true ) || isset( $missing[ $lower ] ) ) {
+				continue;
+			}
+			$missing[ $lower ] = $value;
+		}
+
+		return array_values( $missing );
+	}
+
+	/**
+	 * Appends options to a select field.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int      $id      Field ID.
+	 * @param string[] $options Options to add (existing ones are ignored).
+	 * @return string[] The options that were added.
+	 */
+	public static function add_options( $id, array $options ) {
+		$def = self::get_definition( $id );
+		if ( ! $def || 'select' !== $def['type'] ) {
+			return array();
+		}
+
+		$added = self::missing_options( $def, $options );
+		if ( $added ) {
+			self::update_field( $id, array( 'options' => array_merge( $def['options'], $added ) ) );
+		}
+
+		return $added;
+	}
+
+	/**
+	 * Finds a field definition by label, case-insensitively.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $label  Field label.
+	 * @param string $entity Entity slug. Default 'contact'.
+	 * @return array|null
+	 */
+	public static function find_by_label( $label, $entity = 'contact' ) {
+		foreach ( self::definitions( $entity ) as $def ) {
+			if ( 0 === strcasecmp( trim( $def['label'] ), trim( (string) $label ) ) ) {
+				return $def;
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * Sanitises a value according to its field definition.
 	 *
 	 * @since 1.0.0

@@ -1,5 +1,5 @@
 /**
- * Settings — reusable email templates (free tier capped at 3).
+ * Settings — reusable email templates.
  */
 import { useState, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';

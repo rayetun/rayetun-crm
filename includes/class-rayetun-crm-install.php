@@ -36,8 +36,8 @@ final class Rayetun_CRM_Install {
 	/**
 	 * Seeds the single default pipeline and its stages (idempotent).
 	 *
-	 * The free tier ships exactly one pipeline; additional pipelines are a Pro
-	 * capability. Seeding is skipped if any pipeline already exists.
+	 * A new install starts with one pipeline; users can add more. Seeding is
+	 * skipped if any pipeline already exists.
 	 *
 	 * @since 1.0.0
 	 *

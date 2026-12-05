@@ -2,10 +2,12 @@
  * Slide-over panel for viewing, creating and editing a contact, with a details
  * form and an activity timeline (notes + system events).
  */
-import { useState, useEffect } from '@wordpress/element';
+import { useState, useEffect, useRef } from '@wordpress/element';
 import { __, sprintf, _n } from '@wordpress/i18n';
 import { request, fetchCollection } from '../lib/api';
 import useDialog from '../lib/use-dialog';
+import Timeline from './timeline';
+import LogActivity from './log-activity';
 
 const STATUSES = [ 'lead', 'prospect', 'client', 'inactive', 'archived' ];
 
@@ -40,6 +42,7 @@ const BLANK = {
 	phone: '',
 	company: '',
 	website: '',
+	linkedin: '',
 	status: 'lead',
 	source: '',
 	star: false,
@@ -59,6 +62,7 @@ function toForm( contact ) {
 		phone: contact.phone || '',
 		company: contact.company || '',
 		website: contact.website || '',
+		linkedin: contact.linkedin || '',
 		status: contact.status || 'lead',
 		source: contact.source || '',
 		star: !! contact.star,
@@ -114,51 +118,30 @@ function cap( s ) {
 	return s ? s.charAt( 0 ).toUpperCase() + s.slice( 1 ) : s;
 }
 
-function activityText( a ) {
-	if ( a.type === 'note' ) {
-		return a.data.content || '';
-	}
-	if ( a.type === 'status_changed' ) {
-		return sprintf(
-			/* translators: 1: old status, 2: new status. */
-			__( 'Status changed from %1$s to %2$s', 'rayetun-crm' ),
-			cap( a.data.from ),
-			cap( a.data.to )
-		);
-	}
-	if ( a.type === 'created' ) {
-		return __( 'Contact created', 'rayetun-crm' );
-	}
-	if ( a.type === 'form_submission' ) {
-		const form = a.data.form || __( 'a form', 'rayetun-crm' );
-		const base = sprintf(
-			/* translators: %s: form name. */
-			__( 'Submitted %s', 'rayetun-crm' ),
-			form
-		);
-		return a.data.message ? `${ base }: “${ a.data.message }”` : base;
-	}
-	if ( a.type === 'email' ) {
-		const base = sprintf(
-			/* translators: %s: email subject. */
-			__( 'Emailed: %s', 'rayetun-crm' ),
-			a.data.subject || ''
-		);
-		return a.data.status === 'failed' ? `${ base } (${ __( 'failed', 'rayetun-crm' ) })` : base;
-	}
-	if ( a.type === 'order' ) {
-		return sprintf(
-			/* translators: 1: order number, 2: currency symbol, 3: total. */
-			__( 'Placed order #%1$s — %2$s%3$s', 'rayetun-crm' ),
-			a.data.number,
-			a.data.currency || '',
-			a.data.total
-		);
-	}
-	return a.type;
+
+/**
+ * Lists what a merge moves, e.g. "3 activities, 1 task, 2 deals".
+ *
+ * @param {Object} moves Counts from the merge preview.
+ * @return {string} Comma-separated summary, or '' when nothing moves.
+ */
+function movesSummary( moves ) {
+	const parts = [];
+	const add = ( n, text ) => n > 0 && parts.push( sprintf( text, n ) );
+	/* translators: %d: number of activities. */
+	add( moves.activities, _n( '%d activity', '%d activities', moves.activities, 'rayetun-crm' ) );
+	/* translators: %d: number of tasks. */
+	add( moves.tasks, _n( '%d task', '%d tasks', moves.tasks, 'rayetun-crm' ) );
+	/* translators: %d: number of deals. */
+	add( moves.deals, _n( '%d deal', '%d deals', moves.deals, 'rayetun-crm' ) );
+	/* translators: %d: number of tags. */
+	add( moves.tags, _n( '%d tag', '%d tags', moves.tags, 'rayetun-crm' ) );
+	/* translators: %d: number of logged emails. */
+	add( moves.emails, _n( '%d email', '%d emails', moves.emails, 'rayetun-crm' ) );
+	return parts.join( ', ' );
 }
 
-export default function ContactPanel( { contact, canEdit, canManage = false, canEmail = true, fields = [], onClose, onSaved, onDeleted } ) {
+export default function ContactPanel( { contact, canEdit, canManage = false, canEmail = true, fields = [], onClose, onSaved, onDeleted, onOpenContact, onChanged } ) {
 	const isNew = ! contact || ! contact.id;
 	const dialogRef = useDialog( onClose );
 	const [ tab, setTab ] = useState( 'details' );
@@ -166,10 +149,26 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( null );
 
+	// Possible duplicates by website/company, looked up while there is no email.
+	const [ similar, setSimilar ] = useState( [] );
+	// Email conflict on a new contact: the contact that already has the email.
+	const [ duplicateOf, setDuplicateOf ] = useState( null );
+	// Email conflict on a saved contact: the merge preview to confirm.
+	const [ mergeOffer, setMergeOffer ] = useState( null );
+	const [ merging, setMerging ] = useState( false );
+	const mergeCancelRef = useRef( null );
+
 	const [ activities, setActivities ] = useState( [] );
 	const [ loadingActivity, setLoadingActivity ] = useState( false );
 	const [ note, setNote ] = useState( '' );
 	const [ postingNote, setPostingNote ] = useState( false );
+	const [ logOpen, setLogOpen ] = useState( false );
+	const [ contactDeals, setContactDeals ] = useState( null );
+	const [ deletingId, setDeletingId ] = useState( 0 );
+	const [ dates, setDates ] = useState( {
+		last_contacted: contact ? contact.last_contacted : null,
+		last_reply: contact ? contact.last_reply : null,
+	} );
 
 	const [ templates, setTemplates ] = useState( [] );
 	const [ compose, setCompose ] = useState( false );
@@ -183,13 +182,48 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 	useEffect( () => {
 		setForm( toForm( contact ) );
 		setError( null );
+		setDuplicateOf( null );
+		setMergeOffer( null );
 		setTab( 'details' );
+		setLogOpen( false );
+		setContactDeals( null );
+		setDates( {
+			last_contacted: contact ? contact.last_contacted : null,
+			last_reply: contact ? contact.last_reply : null,
+		} );
 		setWoo( null );
 		setSubStatus( contact && contact.email_status ? contact.email_status : 'subscribed' );
 		if ( contact && contact.id ) {
 			request( `contacts/${ contact.id }/woo`, 'GET' ).then( setWoo ).catch( () => setWoo( null ) );
 		}
 	}, [ contact ] );
+
+	// Warn (never block) about a possible duplicate when the contact has no
+	// email to deduplicate on: same website domain or same company name.
+	useEffect( () => {
+		if ( form.email.trim() || ( ! form.website.trim() && ! form.company.trim() ) ) {
+			setSimilar( [] );
+			return undefined;
+		}
+		const t = setTimeout( () => {
+			fetchCollection( 'contacts/similar', {
+				website: form.website.trim(),
+				company: form.company.trim(),
+				exclude_id: isNew ? 0 : contact.id,
+			} )
+				.then( ( res ) => setSimilar( Array.isArray( res.items ) ? res.items : [] ) )
+				.catch( () => setSimilar( [] ) );
+		}, 500 );
+		return () => clearTimeout( t );
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ form.email, form.website, form.company ] );
+
+	// Move focus into the merge prompt when it appears (Cancel is the safe default).
+	useEffect( () => {
+		if ( mergeOffer && mergeCancelRef.current ) {
+			mergeCancelRef.current.focus();
+		}
+	}, [ mergeOffer ] );
 
 	const loadActivities = () => {
 		if ( isNew ) {
@@ -205,6 +239,11 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 	useEffect( () => {
 		if ( tab === 'activity' ) {
 			loadActivities();
+			if ( ! isNew && contactDeals === null ) {
+				request( `contacts/${ contact.id }/deals`, 'GET' )
+					.then( ( d ) => setContactDeals( Array.isArray( d ) ? d : [] ) )
+					.catch( () => setContactDeals( [] ) );
+			}
 			request( 'email-templates', 'GET' )
 				.then( ( tpls ) => setTemplates( Array.isArray( tpls ) ? tpls : [] ) )
 				.catch( () => setTemplates( [] ) );
@@ -272,19 +311,51 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 	const setCustom = ( key, value ) =>
 		setForm( ( prev ) => ( { ...prev, custom: { ...prev.custom, [ key ]: value } } ) );
 
+	const buildBody = () => ( {
+		...form,
+		email_status: subStatus,
+		tags: ( '' + ( Array.isArray( form.tags ) ? form.tags.join( ',' ) : form.tags ) )
+			.split( ',' )
+			.map( ( t ) => t.trim() )
+			.filter( Boolean ),
+		custom: form.custom,
+	} );
+
+	// The email belongs to another contact: offer to merge (saved contact) or
+	// to open the existing one (new contact).
+	const handleDuplicate = async ( err ) => {
+		const existingId = err.data && err.data.existing_id;
+		if ( ! existingId ) {
+			return false;
+		}
+
+		if ( isNew ) {
+			setDuplicateOf( { id: existingId, name: err.data.existing_name } );
+			setError( err.message );
+			return true;
+		}
+
+		if ( ! canManage ) {
+			setError( `${ err.message } ${ __( 'Ask an administrator to merge these contacts.', 'rayetun-crm' ) }` );
+			return true;
+		}
+
+		try {
+			const preview = await request( `contacts/${ contact.id }/merge?into=${ existingId }`, 'GET' );
+			setMergeOffer( { ...preview, ownerName: err.data.existing_name } );
+		} catch ( previewErr ) {
+			setError( previewErr.message || err.message );
+		}
+		return true;
+	};
+
 	const save = async () => {
 		setSaving( true );
 		setError( null );
+		setDuplicateOf( null );
+		setMergeOffer( null );
 
-		const body = {
-			...form,
-			email_status: subStatus,
-			tags: ( '' + ( Array.isArray( form.tags ) ? form.tags.join( ',' ) : form.tags ) )
-				.split( ',' )
-				.map( ( t ) => t.trim() )
-				.filter( Boolean ),
-			custom: form.custom,
-		};
+		const body = buildBody();
 
 		try {
 			const saved = isNew
@@ -292,9 +363,41 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 				: await request( `contacts/${ contact.id }`, 'PUT', body );
 			onSaved( saved );
 		} catch ( err ) {
-			setError( err.message || __( 'Could not save the contact.', 'rayetun-crm' ) );
+			if ( ! ( err.code === 'rayetun_crm_duplicate_email' && ( await handleDuplicate( err ) ) ) ) {
+				setError( err.message || __( 'Could not save the contact.', 'rayetun-crm' ) );
+			}
 		} finally {
 			setSaving( false );
+		}
+	};
+
+	// Save this contact's other edits (not the conflicting email), then merge.
+	// The server keeps the older contact and fills its empty fields, so the
+	// kept contact ends up with the email either way.
+	const confirmMerge = async () => {
+		setMerging( true );
+		setError( null );
+		try {
+			const { email, ...rest } = buildBody(); // eslint-disable-line no-unused-vars
+			await request( `contacts/${ contact.id }`, 'PUT', rest );
+			const kept = await request( `contacts/${ contact.id }/merge`, 'POST', { into: mergeOffer.remove.id === contact.id ? mergeOffer.keep.id : mergeOffer.remove.id } );
+			setMergeOffer( null );
+			onSaved( kept );
+		} catch ( err ) {
+			setError( err.message || __( 'Could not merge the contacts.', 'rayetun-crm' ) );
+		} finally {
+			setMerging( false );
+		}
+	};
+
+	const openContact = async ( id ) => {
+		if ( ! onOpenContact ) {
+			return;
+		}
+		try {
+			onOpenContact( await request( `contacts/${ id }`, 'GET' ) );
+		} catch ( err ) {
+			setError( err.message || __( 'Could not open that contact.', 'rayetun-crm' ) );
 		}
 	};
 
@@ -329,6 +432,44 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 		}
 	};
 
+	const syncDates = ( c ) => {
+		if ( c ) {
+			setDates( { last_contacted: c.last_contacted, last_reply: c.last_reply } );
+		}
+		if ( onChanged ) {
+			onChanged();
+		}
+	};
+
+	const onLogged = ( res ) => {
+		setLogOpen( false );
+		loadActivities();
+		syncDates( res && res.contact );
+	};
+
+	const deleteEntry = async ( a ) => {
+		const msg = a.type === 'logged_activity' && a.data.task_id
+			? __( 'Delete this logged activity? Its follow-up task stays on your task list.', 'rayetun-crm' )
+			: __( 'Delete this entry? This cannot be undone.', 'rayetun-crm' );
+		// eslint-disable-next-line no-alert
+		if ( ! window.confirm( msg ) ) {
+			return;
+		}
+		setDeletingId( a.id );
+		setError( null );
+		try {
+			const res = await request( `activities/${ a.id }`, 'DELETE' );
+			setActivities( ( prev ) => prev.filter( ( x ) => x.id !== a.id ) );
+			syncDates( res && res.contact );
+		} catch ( err ) {
+			setError( err.message || __( 'Could not delete the entry.', 'rayetun-crm' ) );
+		} finally {
+			setDeletingId( 0 );
+		}
+	};
+
+	const shortDate = ( v ) => ( v ? v.slice( 0, 10 ) : '—' );
+
 	const tagsValue = Array.isArray( form.tags ) ? form.tags.join( ', ' ) : form.tags;
 
 	return (
@@ -341,7 +482,7 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 							? __( 'New contact', 'rayetun-crm' )
 							: form.first_name || form.last_name
 								? `${ form.first_name } ${ form.last_name }`.trim()
-								: __( 'Edit contact', 'rayetun-crm' ) }
+								: contact.full_name || __( 'Edit contact', 'rayetun-crm' ) }
 					</h2>
 					<button className="rtcrm-iconbtn" onClick={ onClose } aria-label={ __( 'Close', 'rayetun-crm' ) }>
 						×
@@ -366,7 +507,60 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 				) }
 
 				<div className="rtcrm-slideover__body">
-					{ error && <div className="rtcrm-inline-error" role="alert">{ error }</div> }
+					{ error && (
+						<div className="rtcrm-inline-error" role="alert">
+							{ error }
+							{ duplicateOf && onOpenContact && (
+								<>
+									{ ' ' }
+									<button type="button" className="rtcrm-linkbtn" onClick={ () => openContact( duplicateOf.id ) }>
+										{ sprintf(
+											/* translators: %s: contact name. */
+											__( 'Open %s', 'rayetun-crm' ),
+											duplicateOf.name
+										) }
+									</button>
+								</>
+							) }
+						</div>
+					) }
+
+					{ mergeOffer && (
+						<div className="rtcrm-notice rtcrm-notice--merge" role="group" aria-labelledby="rtcrm-merge-title">
+							<strong id="rtcrm-merge-title">
+								{ sprintf(
+									/* translators: %s: name of the contact that already has the email. */
+									__( 'This email already belongs to %s. Merge the two contacts?', 'rayetun-crm' ),
+									mergeOffer.ownerName || mergeOffer.keep.full_name
+								) }
+							</strong>
+							<p>
+								{ sprintf(
+									/* translators: 1: contact that is kept, 2: contact that is deleted. */
+									__( '%1$s will be kept and %2$s will be deleted.', 'rayetun-crm' ),
+									mergeOffer.keep.full_name,
+									mergeOffer.remove.full_name
+								) }
+								{ movesSummary( mergeOffer.moves ) && ' ' + sprintf(
+									/* translators: 1: what moves, e.g. "3 activities, 1 task", 2: contact name. */
+									__( 'Moves %1$s to %2$s.', 'rayetun-crm' ),
+									movesSummary( mergeOffer.moves ),
+									mergeOffer.keep.full_name
+								) }
+							</p>
+							<p className="rtcrm-sub">
+								{ __( 'Empty fields on the kept contact are filled in from the other one. This cannot be undone.', 'rayetun-crm' ) }
+							</p>
+							<div className="rtcrm-notice__actions">
+								<button ref={ mergeCancelRef } type="button" className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setMergeOffer( null ) } disabled={ merging }>
+									{ __( 'Cancel', 'rayetun-crm' ) }
+								</button>
+								<button type="button" className="rtcrm-btn rtcrm-btn--primary" onClick={ confirmMerge } disabled={ merging }>
+									{ merging ? __( 'Merging…', 'rayetun-crm' ) : __( 'Merge contacts', 'rayetun-crm' ) }
+								</button>
+							</div>
+						</div>
+					) }
 
 					{ tab === 'details' && (
 						<>
@@ -454,9 +648,12 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 							</div>
 
 							<label className="rtcrm-field">
-								<span>{ __( 'Email', 'rayetun-crm' ) } *</span>
-								<input type="email" value={ form.email } onChange={ set( 'email' ) } />
+								<span>{ __( 'Email', 'rayetun-crm' ) }</span>
+								<input type="email" value={ form.email } onChange={ set( 'email' ) } aria-describedby="rtcrm-identity-hint" />
 							</label>
+							<span id="rtcrm-identity-hint" className="rtcrm-field-hint">
+								{ __( 'Optional. A contact needs at least an email, company, website or LinkedIn URL.', 'rayetun-crm' ) }
+							</span>
 
 							<div className="rtcrm-field-row">
 								<label className="rtcrm-field">
@@ -469,10 +666,46 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 								</label>
 							</div>
 
-							<label className="rtcrm-field">
-								<span>{ __( 'Website', 'rayetun-crm' ) }</span>
-								<input type="url" value={ form.website } onChange={ set( 'website' ) } />
-							</label>
+							<div className="rtcrm-field-row">
+								<label className="rtcrm-field">
+									<span>{ __( 'Website', 'rayetun-crm' ) }</span>
+									<input type="url" value={ form.website } onChange={ set( 'website' ) } />
+								</label>
+								<label className="rtcrm-field">
+									<span>{ __( 'LinkedIn URL', 'rayetun-crm' ) }</span>
+									<input type="url" value={ form.linkedin } onChange={ set( 'linkedin' ) } />
+								</label>
+							</div>
+
+							{ similar.length > 0 && (
+								<div className="rtcrm-notice" role="status">
+									<strong>{ __( 'Possible duplicate', 'rayetun-crm' ) }</strong>
+									<ul>
+										{ similar.map( ( s ) => (
+											<li key={ s.id }>
+												<span>
+													{ s.match === 'website'
+														? sprintf(
+															/* translators: %s: contact name. */
+															__( 'Same website as %s', 'rayetun-crm' ),
+															s.full_name
+														)
+														: sprintf(
+															/* translators: %s: contact name. */
+															__( 'Same company as %s', 'rayetun-crm' ),
+															s.full_name
+														) }
+												</span>
+												{ onOpenContact && (
+													<button type="button" className="rtcrm-linkbtn" onClick={ () => onOpenContact( s ) }>
+														{ __( 'Open it', 'rayetun-crm' ) }
+													</button>
+												) }
+											</li>
+										) ) }
+									</ul>
+								</div>
+							) }
 
 							<div className="rtcrm-field-row">
 								<label className="rtcrm-field">
@@ -550,9 +783,34 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 
 					{ tab === 'activity' && (
 						<div className="rtcrm-activity">
+							<div className="rtcrm-activity__bar">
+								<dl className="rtcrm-lastdates">
+									<div>
+										<dt>{ __( 'Last contacted', 'rayetun-crm' ) }</dt>
+										<dd>{ shortDate( dates.last_contacted ) }</dd>
+									</div>
+									<div>
+										<dt>{ __( 'Last reply', 'rayetun-crm' ) }</dt>
+										<dd>{ shortDate( dates.last_reply ) }</dd>
+									</div>
+								</dl>
+								{ canEdit && (
+									<button type="button" className="rtcrm-btn rtcrm-btn--primary" onClick={ () => setLogOpen( true ) }>
+										{ __( '+ Log activity', 'rayetun-crm' ) }
+									</button>
+								) }
+							</div>
 							{ canEdit && canEmail && (
 								<div className="rtcrm-emailbox">
-									{ ! compose ? (
+									{ ! contact.email ? (
+										<>
+											<button className="rtcrm-btn rtcrm-btn--ghost" disabled aria-describedby="rtcrm-noemail-hint">
+												{ __( '✉ Send email', 'rayetun-crm' ) }
+											</button>
+											{ ' ' }
+											<span id="rtcrm-noemail-hint" className="rtcrm-sub">{ __( 'Add an email first.', 'rayetun-crm' ) }</span>
+										</>
+									) : ! compose ? (
 										<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setCompose( true ) }>
 											{ __( '✉ Send email', 'rayetun-crm' ) }
 										</button>
@@ -622,20 +880,7 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 								<p className="rtcrm-sub">{ __( 'No activity yet.', 'rayetun-crm' ) }</p>
 							) }
 
-							<ul className="rtcrm-timeline">
-								{ activities.map( ( a ) => (
-									<li key={ a.id } className={ `rtcrm-tl rtcrm-tl--${ a.type }` }>
-										<div className="rtcrm-tl__dot" />
-										<div className="rtcrm-tl__body">
-											<div className="rtcrm-tl__text">{ activityText( a ) }</div>
-											<div className="rtcrm-tl__meta">
-												{ a.author ? `${ a.author } · ` : '' }
-												{ ( a.created || '' ).replace( 'T', ' ' ).slice( 0, 16 ) }
-											</div>
-										</div>
-									</li>
-								) ) }
-							</ul>
+							<Timeline items={ activities } onDelete={ canEdit ? deleteEntry : null } busyId={ deletingId } />
 						</div>
 					) }
 				</div>
@@ -659,6 +904,16 @@ export default function ContactPanel( { contact, canEdit, canManage = false, can
 					</footer>
 				) }
 			</div>
+
+			{ logOpen && ! isNew && (
+				<LogActivity
+					path={ `contacts/${ contact.id }/activities` }
+					targetName={ contact.full_name }
+					deals={ contactDeals || [] }
+					onClose={ () => setLogOpen( false ) }
+					onLogged={ onLogged }
+				/>
+			) }
 		</div>
 	);
 }

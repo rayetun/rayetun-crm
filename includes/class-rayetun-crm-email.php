@@ -3,8 +3,8 @@
  * Email logging, templates and 1-to-1 send.
  *
  * Logs every outgoing wp_mail addressed to a known contact into that contact's
- * timeline and the email_log table. Provides reusable templates (capped on the
- * free tier) and a send-from-CRM path with a configurable daily limit.
+ * timeline and the email_log table. Provides reusable templates and a
+ * one-to-one send-from-CRM path.
  *
  * @package Rayetun\CRM
  */
@@ -138,7 +138,7 @@ final class Rayetun_CRM_Email {
 	}
 
 	/**
-	 * Creates a template, enforcing the edition cap.
+	 * Creates a template.
 	 *
 	 * @since 1.0.0
 	 *
@@ -201,7 +201,15 @@ final class Rayetun_CRM_Email {
 	 */
 	public static function send( $contact_id, $subject, $body ) {
 		$contact = Rayetun_CRM_Contacts::get( (int) $contact_id );
-		if ( ! $contact || ! is_email( $contact['email'] ) ) {
+		if ( ! $contact ) {
+			return new WP_Error( 'rayetun_crm_not_found', __( 'Contact not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
+		}
+
+		if ( '' === $contact['email'] ) {
+			return new WP_Error( 'rayetun_crm_no_email', __( 'This contact has no email address yet. Add an email first.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! is_email( $contact['email'] ) ) {
 			return new WP_Error( 'rayetun_crm_no_recipient', __( 'This contact has no valid email.', 'rayetun-crm' ), array( 'status' => 400 ) );
 		}
 

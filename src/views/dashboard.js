@@ -4,6 +4,8 @@
 import { useState, useEffect } from '@wordpress/element';
 import { __, sprintf, _n } from '@wordpress/i18n';
 import { request } from '../lib/api';
+import { CHANNELS, DIRECTIONS } from './timeline';
+import { BarList } from '../lib/charts';
 
 function money( value, currency ) {
 	return `${ currency || '' }${ Number( value || 0 ).toLocaleString( undefined, { maximumFractionDigits: 0 } ) }`;
@@ -24,6 +26,22 @@ function activityText( a ) {
 	}
 	if ( a.type === 'email' ) {
 		return __( 'Email sent', 'rayetun-crm' );
+	}
+	if ( a.type === 'logged_activity' ) {
+		const channel = CHANNELS.find( ( c ) => c.value === a.data.channel );
+		const direction = DIRECTIONS.find( ( d ) => d.value === a.data.direction );
+		return sprintf(
+			/* translators: 1: channel, e.g. "LinkedIn", 2: direction, e.g. "Received". */
+			__( '%1$s · %2$s', 'rayetun-crm' ),
+			channel ? channel.label : __( 'Activity', 'rayetun-crm' ),
+			direction ? direction.short : ''
+		);
+	}
+	if ( a.type === 'merged' ) {
+		return __( 'Contacts merged', 'rayetun-crm' );
+	}
+	if ( a.type === 'order' ) {
+		return __( 'Order placed', 'rayetun-crm' );
 	}
 	return a.type;
 }
@@ -67,7 +85,6 @@ export default function Dashboard( { onNavigate, canEdit, modules = {} } ) {
 	}
 
 	const delta = data.leads_this_week - data.leads_last_week;
-	const maxStage = Math.max( 1, ...data.pipeline_stages.map( ( s ) => s.value ) );
 
 	return (
 		<div className="rtcrm-dashboard">
@@ -141,20 +158,7 @@ export default function Dashboard( { onNavigate, canEdit, modules = {} } ) {
 
 				<div className="rtcrm-card">
 					<h3 className="rtcrm-card__h">{ __( 'Pipeline value by stage', 'rayetun-crm' ) }</h3>
-					<div className="rtcrm-bars">
-						{ data.pipeline_stages.map( ( s, i ) => (
-							<div className="rtcrm-bar" key={ i }>
-								<span className="rtcrm-bar__label">{ s.name }</span>
-								<span className="rtcrm-bar__track">
-									<span
-										className="rtcrm-bar__fill"
-										style={ { width: `${ Math.round( ( s.value / maxStage ) * 100 ) }%`, background: s.color } }
-									/>
-								</span>
-								<span className="rtcrm-bar__value">{ money( s.value, data.currency ) }</span>
-							</div>
-						) ) }
-					</div>
+					<BarList rows={ data.pipeline_stages.map( ( s ) => ( { name: s.name, color: s.color, value: s.value, display: money( s.value, data.currency ) } ) ) } />
 				</div>
 			</div>
 

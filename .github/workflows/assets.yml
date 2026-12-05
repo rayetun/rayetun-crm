@@ -1,7 +1,9 @@
 name: Update WordPress.org assets & readme
 
-# Pushing changes to the banner/icon/screenshots or readme.txt on main updates
-# the directory listing without needing a new plugin release.
+# Pushing changes to the banner/icon/screenshots, the Live Preview blueprint
+# (.wordpress-org/blueprints/blueprint.json, built by tools/preview/build.php)
+# or readme.txt on main updates the directory listing without needing a new
+# plugin release.
 on:
   push:
     branches: [main]

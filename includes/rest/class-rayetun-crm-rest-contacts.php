@@ -115,9 +115,36 @@ final class Rayetun_CRM_Rest_Contacts {
 			$this->namespace,
 			'/contacts/(?P<id>\d+)/activities',
 			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_activities' ),
+					'permission_callback' => array( $this, 'can_view' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'log_activity' ),
+					'permission_callback' => array( $this, 'can_edit' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/contacts/(?P<id>\d+)/deals',
+			array(
 				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'get_activities' ),
+				'callback'            => array( $this, 'get_deals' ),
 				'permission_callback' => array( $this, 'can_view' ),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/activities/(?P<id>\d+)',
+			array(
+				'methods'             => WP_REST_Server::DELETABLE,
+				'callback'            => array( $this, 'delete_activity' ),
+				'permission_callback' => array( $this, 'can_edit' ),
 			)
 		);
 
@@ -133,6 +160,42 @@ final class Rayetun_CRM_Rest_Contacts {
 
 		register_rest_route(
 			$this->namespace,
+			'/contacts/similar',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_similar' ),
+				'permission_callback' => array( $this, 'can_view' ),
+				'args'                => array(
+					'website' => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
+					'company' => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
+					'exclude_id' => array( 'type' => 'integer', 'sanitize_callback' => 'absint' ),
+				),
+			)
+		);
+
+		// Merging deletes a contact, so both routes need the manage capability.
+		register_rest_route(
+			$this->namespace,
+			'/contacts/(?P<id>\d+)/merge',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'merge_preview' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+					'args'                => array(
+						'into' => array( 'type' => 'integer', 'required' => true, 'sanitize_callback' => 'absint' ),
+					),
+				),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'merge' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/contacts/(?P<id>\d+)/woo',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
@@ -140,6 +203,56 @@ final class Rayetun_CRM_Rest_Contacts {
 				'permission_callback' => array( $this, 'can_view' ),
 			)
 		);
+	}
+
+	/**
+	 * GET /contacts/similar — contacts with the same website domain or
+	 * company name, for the duplicate warning on contacts without an email.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public function get_similar( WP_REST_Request $request ) {
+		return rest_ensure_response(
+			Rayetun_CRM_Contacts::find_similar( (string) $request['website'], (string) $request['company'], (int) $request['exclude_id'] )
+		);
+	}
+
+	/**
+	 * GET /contacts/{id}/merge?into={other} — what a merge would move.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function merge_preview( WP_REST_Request $request ) {
+		return rest_ensure_response( Rayetun_CRM_Contacts::merge_preview( (int) $request['id'], (int) $request['into'] ) );
+	}
+
+	/**
+	 * POST /contacts/{id}/merge — merges two contacts. Body: { into: int }.
+	 *
+	 * The older of the two is kept; the response is the kept contact.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function merge( WP_REST_Request $request ) {
+		$body = (array) $request->get_json_params();
+		$into = isset( $body['into'] ) ? absint( $body['into'] ) : 0;
+
+		$kept = Rayetun_CRM_Contacts::merge( (int) $request['id'], $into );
+
+		if ( is_wp_error( $kept ) ) {
+			return $kept;
+		}
+
+		return rest_ensure_response( Rayetun_CRM_Contacts::get( $kept ) );
 	}
 
 	/**
@@ -172,9 +285,11 @@ final class Rayetun_CRM_Rest_Contacts {
 	public function export( WP_REST_Request $request ) {
 		$csv = Rayetun_CRM_Contacts::export_csv(
 			array(
-				'search' => (string) $request['search'],
-				'status' => (string) $request['status'],
-				'tag_id' => (int) $request['tag_id'],
+				'search'        => (string) $request['search'],
+				'status'        => (string) $request['status'],
+				'tag_id'        => (int) $request['tag_id'],
+				'missing_email' => (bool) $request['missing_email'],
+				'no_reply_days' => (int) $request['no_reply_days'],
 			)
 		);
 
@@ -190,6 +305,7 @@ final class Rayetun_CRM_Rest_Contacts {
 	 * POST /contacts/import.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Deals, dry run, mismatch handling, tag splitting, new fields.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -207,7 +323,30 @@ final class Rayetun_CRM_Rest_Contacts {
 			return new WP_Error( 'rayetun_crm_too_many_rows', __( 'Import at most 2000 rows per request.', 'rayetun-crm' ), array( 'status' => 400 ) );
 		}
 
-		return rest_ensure_response( Rayetun_CRM_Contacts::import_rows( $rows, $duplicate ) );
+		// Optional: create a deal for each new contact ({pipeline_id, stage_id, title, value, currency}).
+		$deal = isset( $body['deal'] ) && is_array( $body['deal'] ) ? $body['deal'] : array();
+
+		// Optional (1.1.0): dry_run, mismatch {field_key: skip|empty|add},
+		// tag_split (comma|semicolon|none), new_fields [{key: 'new:{n}', label}].
+		$options = array(
+			'dry_run'    => ! empty( $body['dry_run'] ),
+			'mismatch'   => isset( $body['mismatch'] ) && is_array( $body['mismatch'] ) ? $body['mismatch'] : array(),
+			'tag_split'  => isset( $body['tag_split'] ) && is_string( $body['tag_split'] ) ? $body['tag_split'] : 'comma',
+			'new_fields' => isset( $body['new_fields'] ) && is_array( $body['new_fields'] ) ? $body['new_fields'] : array(),
+		);
+
+		// Changing the fields themselves (new fields, new options) is for
+		// whoever manages the CRM's settings, even on a dry run.
+		if ( ( $options['new_fields'] || in_array( 'add', $options['mismatch'], true ) ) && ! current_user_can( Rayetun_CRM_Capabilities::MANAGE ) ) {
+			return new WP_Error( 'rayetun_crm_import_fields_forbidden', __( 'Only someone who manages the CRM settings can add fields or options during an import.', 'rayetun-crm' ), array( 'status' => 403 ) );
+		}
+
+		$result = Rayetun_CRM_Contacts::import_rows( $rows, $duplicate, $deal, $options );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
 	}
 
 	/**
@@ -261,6 +400,80 @@ final class Rayetun_CRM_Rest_Contacts {
 		$response->header( 'X-WP-Total', (string) $result['total'] );
 
 		return $response;
+	}
+
+	/**
+	 * POST /contacts/{id}/activities: logs an activity done outside WordPress.
+	 *
+	 * Body: channel, direction, summary, occurred_at, deal_id, and
+	 * follow_up_days or follow_up_date.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function log_activity( WP_REST_Request $request ) {
+		$id   = (int) $request['id'];
+		$body = (array) $request->get_json_params();
+
+		$result = Rayetun_CRM_Activities::log_external( $id, isset( $body['deal_id'] ) ? absint( $body['deal_id'] ) : 0, $body );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$response = rest_ensure_response(
+			array(
+				'activity_id' => $result['activity_id'],
+				'task'        => $result['task_id'] ? Rayetun_CRM_Tasks::get( $result['task_id'] ) : null,
+				'contact'     => Rayetun_CRM_Contacts::get( $id ),
+			)
+		);
+		$response->set_status( 201 );
+
+		return $response;
+	}
+
+	/**
+	 * GET /contacts/{id}/deals: the deals a contact is linked to.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_deals( WP_REST_Request $request ) {
+		$id = (int) $request['id'];
+
+		if ( ! Rayetun_CRM_Contacts::get( $id ) ) {
+			return new WP_Error( 'rayetun_crm_not_found', __( 'Contact not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
+		}
+
+		return rest_ensure_response( Rayetun_CRM_Deals::for_contact( $id ) );
+	}
+
+	/**
+	 * DELETE /activities/{id}: deletes a note or a logged activity.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function delete_activity( WP_REST_Request $request ) {
+		$row    = Rayetun_CRM_Activities::get_row( (int) $request['id'] );
+		$result = Rayetun_CRM_Activities::delete( (int) $request['id'] );
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response(
+			array(
+				'deleted' => true,
+				'contact' => $row && (int) $row->contact_id ? Rayetun_CRM_Contacts::get( (int) $row->contact_id ) : null,
+			)
+		);
 	}
 
 	/**
@@ -337,6 +550,8 @@ final class Rayetun_CRM_Rest_Contacts {
 			'search'   => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
 			'status'   => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_key' ),
 			'tag_id'   => array( 'type' => 'integer', 'sanitize_callback' => 'absint' ),
+			'missing_email' => array( 'type' => 'boolean', 'default' => false ),
+			'no_reply_days' => array( 'type' => 'integer', 'default' => 0, 'minimum' => 0, 'maximum' => 365, 'sanitize_callback' => 'absint' ),
 			'orderby'  => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_key' ),
 			'order'    => array( 'type' => 'string', 'enum' => array( 'asc', 'desc', 'ASC', 'DESC' ) ),
 			'page'     => array( 'type' => 'integer', 'default' => 1, 'sanitize_callback' => 'absint' ),
@@ -358,6 +573,8 @@ final class Rayetun_CRM_Rest_Contacts {
 				'search'   => (string) $request['search'],
 				'status'   => (string) $request['status'],
 				'tag_id'   => (int) $request['tag_id'],
+				'missing_email' => (bool) $request['missing_email'],
+				'no_reply_days' => (int) $request['no_reply_days'],
 				'orderby'  => (string) $request['orderby'],
 				'order'    => (string) $request['order'],
 				'page'     => max( 1, (int) $request['page'] ),

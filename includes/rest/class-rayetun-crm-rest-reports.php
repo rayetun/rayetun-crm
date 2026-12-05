@@ -82,6 +82,24 @@ final class Rayetun_CRM_Rest_Reports {
 				'permission_callback' => array( $this, 'can_view' ),
 			)
 		);
+
+		if ( Rayetun_CRM_Modules::is_enabled( 'pipeline' ) ) {
+			register_rest_route(
+				$this->namespace,
+				'/reports/funnel',
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_funnel' ),
+					'permission_callback' => array( $this, 'can_view' ),
+					'args'                => array(
+						'pipeline' => array( 'type' => 'integer', 'minimum' => 0, 'sanitize_callback' => 'absint' ),
+						'split'    => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
+						'from'     => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
+						'to'       => array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
+					),
+				)
+			);
+		}
 	}
 
 	/**
@@ -139,5 +157,26 @@ final class Rayetun_CRM_Rest_Reports {
 	 */
 	public function get_pipeline_report() {
 		return rest_ensure_response( Rayetun_CRM_Reports::pipeline_report() );
+	}
+
+	/**
+	 * GET /reports/funnel?pipeline=&split=tag|field:{key}&from=&to=.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_funnel( WP_REST_Request $request ) {
+		$result = Rayetun_CRM_Reports::funnel(
+			array(
+				'pipeline' => (int) $request['pipeline'],
+				'split'    => (string) $request['split'],
+				'from'     => (string) $request['from'],
+				'to'       => (string) $request['to'],
+			)
+		);
+
+		return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 	}
 }

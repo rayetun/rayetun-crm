@@ -3,8 +3,9 @@
  * Deals model.
  *
  * Deals live in a pipeline stage and can be linked to contacts. Moving a deal
- * records a fresh "stage since" timestamp (used for the days-in-stage badge)
- * and fires an action for automation add-ons.
+ * records a fresh "stage since" timestamp (used for the days-in-stage badge),
+ * logs a `deal_stage` history entry (used by the funnel report) and fires an
+ * action for automation add-ons.
  *
  * @package Rayetun\CRM
  */
@@ -196,6 +197,12 @@ final class Rayetun_CRM_Deals {
 
 		$id = (int) $wpdb->insert_id;
 
+		if ( ! $id ) {
+			return new WP_Error( 'rayetun_crm_deal_not_saved', __( 'Could not save the deal.', 'rayetun-crm' ), array( 'status' => 500 ) );
+		}
+
+		self::record_stage( $id, 0, (int) $fields['stage_id'], $now );
+
 		if ( isset( $data['contact_ids'] ) && is_array( $data['contact_ids'] ) ) {
 			self::set_contacts( $id, $data['contact_ids'] );
 		}
@@ -233,11 +240,15 @@ final class Rayetun_CRM_Deals {
 		}
 
 		// A stage change via update also resets the stage timer.
-		if ( isset( $update['stage_id'] ) && (int) $update['stage_id'] !== (int) $current['stage_id'] ) {
-			if ( ! Rayetun_CRM_Pipelines::stage_in_pipeline( $update['stage_id'], $current['pipeline_id'] ) ) {
+		$moved = false;
+		if ( isset( $update['stage_id'] ) ) {
+			if ( (int) $update['stage_id'] === (int) $current['stage_id'] ) {
+				unset( $update['stage_id'] );
+			} elseif ( ! Rayetun_CRM_Pipelines::stage_in_pipeline( $update['stage_id'], $current['pipeline_id'] ) ) {
 				unset( $update['stage_id'] );
 			} else {
 				$update['stage_since'] = current_time( 'mysql' );
+				$moved                 = true;
 			}
 		}
 
@@ -251,6 +262,11 @@ final class Rayetun_CRM_Deals {
 
 		if ( isset( $data['contact_ids'] ) && is_array( $data['contact_ids'] ) ) {
 			self::set_contacts( $id, $data['contact_ids'] );
+		}
+
+		// Changing the stage in the edit form is a move like a drag on the board.
+		if ( $moved ) {
+			self::stage_changed( $id, (int) $update['stage_id'], (int) $current['stage_id'], $update['stage_since'] );
 		}
 
 		return true;
@@ -278,32 +294,38 @@ final class Rayetun_CRM_Deals {
 			return new WP_Error( 'rayetun_crm_bad_stage', __( 'That stage is not in this pipeline.', 'rayetun-crm' ), array( 'status' => 400 ) );
 		}
 
+		// Dropping a deal back into its own column is not a move: keep the
+		// stage timer and don't add a history entry.
+		if ( (int) $deal['stage_id'] === $stage_id ) {
+			return true;
+		}
+
+		$now = current_time( 'mysql' );
+
 		$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			Rayetun_CRM_DB::table( 'deals' ),
-			array( 'stage_id' => $stage_id, 'stage_since' => current_time( 'mysql' ), 'updated' => current_time( 'mysql' ) ),
+			array( 'stage_id' => $stage_id, 'stage_since' => $now, 'updated' => $now ),
 			array( 'id' => (int) $id ),
 			array( '%d', '%s', '%s' ),
 			array( '%d' )
 		);
 
-		/**
-		 * Fires when a deal moves to a new stage.
-		 *
-		 * @since 1.0.0
-		 *
-		 * @param int $id        Deal ID.
-		 * @param int $stage_id  New stage ID.
-		 * @param int $from      Previous stage ID.
-		 */
-		do_action( 'rayetun_crm_deal_stage_changed', (int) $id, $stage_id, (int) $deal['stage_id'] );
+		self::stage_changed( (int) $id, $stage_id, (int) $deal['stage_id'], $now );
 
 		return true;
 	}
 
 	/**
-	 * Deletes a deal and its contact links.
+	 * Deletes a deal and the rows that belong to it.
+	 *
+	 * Removes the deal's contact links, file records (not the media library
+	 * attachments) and deal custom-field values. Tasks and activities that
+	 * belong only to the deal are deleted; ones that are also linked to a
+	 * contact stay on that contact's timeline, unlinked from the deal.
+	 * Runs in one transaction.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Also removes or unlinks the deal's related rows.
 	 *
 	 * @param int $id Deal ID.
 	 * @return true|WP_Error
@@ -311,15 +333,178 @@ final class Rayetun_CRM_Deals {
 	public static function delete( $id ) {
 		global $wpdb;
 
-		$id = (int) $id;
-		if ( ! self::get( $id ) ) {
+		$id   = (int) $id;
+		$deal = self::get( $id );
+		if ( ! $deal ) {
 			return new WP_Error( 'rayetun_crm_deal_not_found', __( 'Deal not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
 		}
 
-		$wpdb->delete( Rayetun_CRM_DB::table( 'deals' ), array( 'id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->delete( Rayetun_CRM_DB::table( 'deal_contacts' ), array( 'deal_id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		$ok = true;
+
+		foreach ( array( 'tasks', 'activities' ) as $slug ) {
+			$table = Rayetun_CRM_DB::table( $slug );
+			$ok    = $ok
+				&& false !== $wpdb->delete( $table, array( 'deal_id' => $id, 'contact_id' => 0 ), array( '%d', '%d' ) ) // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				&& false !== $wpdb->update( $table, array( 'deal_id' => 0 ), array( 'deal_id' => $id ), array( '%d' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		foreach ( array( 'deal_contacts', 'files' ) as $slug ) {
+			$ok = $ok && false !== $wpdb->delete( Rayetun_CRM_DB::table( $slug ), array( 'deal_id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+
+		// custom_field_values has no entity column; only remove values of deal fields.
+		$ok = $ok && false !== $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"DELETE v FROM %i v INNER JOIN %i f ON f.id = v.field_id WHERE f.entity = 'deal' AND v.entity_id = %d",
+				Rayetun_CRM_DB::table( 'custom_field_values' ),
+				Rayetun_CRM_DB::table( 'custom_fields' ),
+				$id
+			)
+		);
+
+		$ok = $ok && false !== $wpdb->delete( Rayetun_CRM_DB::table( 'deals' ), array( 'id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		if ( ! $ok ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			return new WP_Error( 'rayetun_crm_delete_failed', __( 'Could not delete the deal. Nothing was changed.', 'rayetun-crm' ), array( 'status' => 500 ) );
+		}
+
+		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		/**
+		 * Fires after a deal and its related rows are deleted.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param int   $id   Deleted deal ID.
+		 * @param array $deal The deal as it was before deletion.
+		 */
+		do_action( 'rayetun_crm_deal_deleted', $id, $deal );
 
 		return true;
+	}
+
+	/**
+	 * Records a stage move and fires the stage hooks.
+	 *
+	 * Used by the board (`move()`) and the edit form (`update()`); a new deal
+	 * gets a history entry but none of these hooks.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int    $deal_id Deal ID.
+	 * @param int    $to      New stage ID.
+	 * @param int    $from    Previous stage ID.
+	 * @param string $when    Local 'Y-m-d H:i:s'.
+	 * @return void
+	 */
+	private static function stage_changed( $deal_id, $to, $from, $when ) {
+		global $wpdb;
+
+		self::record_stage( $deal_id, $from, $to, $when );
+
+		/**
+		 * Fires when a deal moves to a new stage, from the board or the
+		 * deal's edit form.
+		 *
+		 * @since 1.0.0
+		 * @since 1.1.0 Also fires when the stage is changed in the edit form.
+		 *
+		 * @param int $deal_id Deal ID.
+		 * @param int $to      New stage ID.
+		 * @param int $from    Previous stage ID.
+		 */
+		do_action( 'rayetun_crm_deal_stage_changed', (int) $deal_id, (int) $to, (int) $from );
+
+		$flags = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			'SELECT id, is_won, is_lost FROM %i WHERE id IN ( %d, %d )',
+			Rayetun_CRM_DB::table( 'stages' ),
+			(int) $from,
+			(int) $to
+		), OBJECT_K );
+
+		$new = isset( $flags[ $to ] ) ? $flags[ $to ] : null;
+		$old = isset( $flags[ $from ] ) ? $flags[ $from ] : null;
+
+		if ( $new && $new->is_won && ! ( $old && $old->is_won ) ) {
+			/**
+			 * Fires when a deal moves into a won stage.
+			 *
+			 * Fires after `rayetun_crm_deal_stage_changed`, from the board or
+			 * the deal's edit form. Not fired for a deal created in a won
+			 * stage, or moved between two won stages.
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param int $deal_id Deal ID.
+			 * @param int $to      The won stage's ID.
+			 * @param int $from    Previous stage ID.
+			 */
+			do_action( 'rayetun_crm_deal_won', (int) $deal_id, (int) $to, (int) $from );
+		}
+
+		if ( $new && $new->is_lost && ! ( $old && $old->is_lost ) ) {
+			/**
+			 * Fires when a deal moves into a lost stage.
+			 *
+			 * Fires after `rayetun_crm_deal_stage_changed`, from the board or
+			 * the deal's edit form. Not fired for a deal created in a lost
+			 * stage, or moved between two lost stages.
+			 *
+			 * @since 1.1.0
+			 *
+			 * @param int $deal_id Deal ID.
+			 * @param int $to      The lost stage's ID.
+			 * @param int $from    Previous stage ID.
+			 */
+			do_action( 'rayetun_crm_deal_lost', (int) $deal_id, (int) $to, (int) $from );
+		}
+	}
+
+	/**
+	 * Logs a stage change in the deal's history.
+	 *
+	 * Stored as a `deal_stage` activity with `contact_id = 0`, so it belongs
+	 * to the deal only (it is removed with the deal and never shows on a
+	 * contact's timeline). Stage names are copied in, so the entry still
+	 * reads well after a stage is renamed or deleted.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int    $deal_id Deal ID.
+	 * @param int    $from    Previous stage ID, or 0 for a new deal.
+	 * @param int    $to      New stage ID.
+	 * @param string $when    Local 'Y-m-d H:i:s'. Default now.
+	 * @return int Activity ID.
+	 */
+	private static function record_stage( $deal_id, $from, $to, $when = '' ) {
+		global $wpdb;
+
+		$names = array();
+		$rows  = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			'SELECT id, name FROM %i WHERE id IN ( %d, %d )',
+			Rayetun_CRM_DB::table( 'stages' ),
+			(int) $from,
+			(int) $to
+		) );
+		foreach ( (array) $rows as $row ) {
+			$names[ (int) $row->id ] = $row->name;
+		}
+
+		return Rayetun_CRM_Activities::log(
+			0,
+			'deal_stage',
+			array(
+				'from_stage' => (int) $from,
+				'to_stage'   => (int) $to,
+				'from_name'  => isset( $names[ (int) $from ] ) ? $names[ (int) $from ] : '',
+				'to_name'    => isset( $names[ (int) $to ] ) ? $names[ (int) $to ] : '',
+			),
+			(int) $deal_id,
+			$when
+		);
 	}
 
 	/**
@@ -399,6 +584,35 @@ final class Rayetun_CRM_Deals {
 	}
 
 	/**
+	 * Returns the deals a contact is linked to, newest first, as id/title pairs.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $contact_id Contact ID.
+	 * @return array[]
+	 */
+	public static function for_contact( $contact_id ) {
+		global $wpdb;
+
+		$rows = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			'SELECT d.id, d.title FROM %i dc INNER JOIN %i d ON d.id = dc.deal_id WHERE dc.contact_id = %d ORDER BY d.created DESC, d.id DESC LIMIT 50',
+			Rayetun_CRM_DB::table( 'deal_contacts' ),
+			Rayetun_CRM_DB::table( 'deals' ),
+			(int) $contact_id
+		) );
+
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			$out[] = array(
+				'id'    => (int) $row->id,
+				'title' => $row->title,
+			);
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Replaces a deal's linked contacts.
 	 *
 	 * @since 1.0.0
@@ -438,10 +652,15 @@ final class Rayetun_CRM_Deals {
 
 		$out = array();
 		foreach ( (array) $rows as $row ) {
-			$name  = trim( $row->first_name . ' ' . $row->last_name );
+			$name = trim( $row->first_name . ' ' . $row->last_name );
+			if ( '' === $name ) {
+				// Since 1.1.0 a contact may have no name and no email.
+				$contact = Rayetun_CRM_Contacts::get( (int) $row->id );
+				$name    = $contact ? $contact['full_name'] : '';
+			}
 			$out[] = array(
 				'id'   => (int) $row->id,
-				'name' => '' !== $name ? $name : $row->email,
+				'name' => $name,
 			);
 		}
 
