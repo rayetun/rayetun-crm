@@ -5,7 +5,7 @@ Tags:              crm, sales pipeline, lead management, lead capture, kanban
 Requires at least: 6.2
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.1.0
+Stable tag:        1.1.1
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -213,6 +213,9 @@ This plugin does not connect to any external services. All data stays in your ow
 
 == Changelog ==
 
+= 1.1.1 =
+* Fix: After updating to 1.1.0, leads sent from forms, `rayetun_crm_capture_lead()` and WooCommerce orders failed with "Could not create the contact." until someone opened wp-admin, because the database update only ran there. It now runs on the first request of any kind, and requests that arrive while it runs wait for it.
+
 = 1.1.0 =
 * New: Contacts without an email address. A contact needs an email, company, website, or LinkedIn profile. A **Missing email** filter finds them.
 * New: Duplicate warnings when adding a contact, and contact merge (administrators).
@@ -247,6 +250,9 @@ This plugin does not connect to any external services. All data stays in your ow
 * Clean uninstall: drops all custom tables, options, per-user meta, and granted capabilities.
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Fixes lost leads right after updating to 1.1.0: the database update now runs on the first request, not only in wp-admin.
 
 = 1.1.0 =
 Contacts without email, activity logging, contact merge, import into custom fields, and a funnel report. The update changes the database, so back up your site first.

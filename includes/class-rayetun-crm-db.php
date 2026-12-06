@@ -26,6 +26,13 @@ final class Rayetun_CRM_DB {
 	const DB_VERSION = '1.2.0';
 
 	/**
+	 * Option that lets only one request at a time run a schema upgrade.
+	 *
+	 * @var string
+	 */
+	const UPGRADE_LOCK = 'rayetun_crm_db_upgrade_lock';
+
+	/**
 	 * Unprefixed table slugs.
 	 *
 	 * @var string[]
@@ -180,11 +187,17 @@ final class Rayetun_CRM_DB {
 	 *
 	 * Activation only fires on install and manual re-activation, so a plugin
 	 * update that ships a schema change would otherwise never reach existing
-	 * sites. Hooked on admin_init, this compares the stored version against
-	 * DB_VERSION and re-runs dbDelta (which is additive and idempotent) when
-	 * they differ.
+	 * sites. Called on every request when the plugin boots (front end, REST,
+	 * cron and wp-admin alike), this compares the stored version against
+	 * DB_VERSION and re-runs dbDelta and the migrations when they differ.
+	 *
+	 * Right after an update several requests can arrive at once, so a lock
+	 * lets only one of them run the upgrade. The others wait for it (up to
+	 * 15 seconds), so a lead sent during the upgrade is still saved. The lock
+	 * expires after five minutes in case a request dies mid-upgrade.
 	 *
 	 * @since 1.1.0
+	 * @since 1.1.1 Runs on every request, not only on admin_init, with a lock.
 	 *
 	 * @return void
 	 */
@@ -193,7 +206,84 @@ final class Rayetun_CRM_DB {
 			return;
 		}
 
-		self::create_tables();
+		if ( ! self::acquire_upgrade_lock() ) {
+			self::wait_for_upgrade();
+			return;
+		}
+
+		try {
+			self::create_tables();
+		} finally {
+			self::release_upgrade_lock();
+		}
+	}
+
+	/**
+	 * Takes the upgrade lock, or reports that another request holds it.
+	 *
+	 * Same approach as core's WP_Upgrader::create_lock(): add_option() can't
+	 * be used, because it updates an existing row instead of failing, so two
+	 * requests could both "win". INSERT IGNORE succeeds for exactly one.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @return bool True when this request may run the upgrade.
+	 */
+	private static function acquire_upgrade_lock() {
+		global $wpdb;
+
+		$name    = self::UPGRADE_LOCK;
+		$created = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i ( option_name, option_value, autoload ) VALUES ( %s, %s, 'no' )", $wpdb->options, $name, (string) time() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		if ( $created ) {
+			return true;
+		}
+
+		// Someone holds it. Take it over only if it has expired.
+		$since = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $since > time() - 5 * MINUTE_IN_SECONDS ) {
+			return false;
+		}
+
+		// Only the request whose UPDATE still sees the old value wins.
+		return (bool) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND option_value = %s', $wpdb->options, (string) time(), $name, (string) $since ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/**
+	 * Waits while another request runs the upgrade.
+	 *
+	 * Reads the stored version straight from the table, because the option
+	 * cache still holds the value from the start of this request.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @return void
+	 */
+	private static function wait_for_upgrade() {
+		global $wpdb;
+
+		$until = microtime( true ) + 15;
+		while ( microtime( true ) < $until ) {
+			usleep( 250000 );
+			$stored = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, 'rayetun_crm_db_version' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( self::DB_VERSION === $stored ) {
+				return;
+			}
+		}
+	}
+
+	/**
+	 * Releases the upgrade lock.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @return void
+	 */
+	private static function release_upgrade_lock() {
+		global $wpdb;
+
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name = %s', $wpdb->options, self::UPGRADE_LOCK ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		wp_cache_delete( self::UPGRADE_LOCK, 'options' );
 	}
 
 	/**

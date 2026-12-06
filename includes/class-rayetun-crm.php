@@ -64,9 +64,12 @@ final class Rayetun_CRM {
 
 		$this->includes();
 
-		// Apply additive schema migrations after a plugin update (activation
-		// alone does not fire on update).
-		add_action( 'admin_init', array( 'Rayetun_CRM_DB', 'maybe_upgrade' ) );
+		// Apply schema migrations after a plugin update (activation does not
+		// fire on update). This runs on every request, not only in wp-admin:
+		// front-end lead capture, WooCommerce sync and cron write to the new
+		// columns too, and would fail until someone opened wp-admin. It is one
+		// autoloaded option read once the schema is current.
+		Rayetun_CRM_DB::maybe_upgrade();
 
 		// Translations are auto-loaded by WordPress for .org-hosted plugins
 		// (since 4.6), so load_plugin_textdomain() is intentionally omitted.

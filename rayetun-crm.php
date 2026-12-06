@@ -3,7 +3,7 @@
  * Plugin Name:       RayEtun CRM – Sales Pipeline & Lead Management
  * Plugin URI:        https://wordpress.org/plugins/rayetun-crm
  * Description:       A self-hosted CRM for WordPress: visual sales pipeline, lead capture from any form, contacts, tasks and reports. Your leads, your data, no monthly fees.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Md Rayhan Uddin
@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Plugin version. Bump on every release; used for asset cache-busting.
  */
-define( 'RAYETUN_CRM_VERSION', '1.1.0' );
+define( 'RAYETUN_CRM_VERSION', '1.1.1' );
 
 /**
  * Absolute path to the plugin directory, with trailing slash.
