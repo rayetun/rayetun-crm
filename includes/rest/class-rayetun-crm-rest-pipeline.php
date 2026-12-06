@@ -59,6 +59,33 @@ final class Rayetun_CRM_Rest_Pipeline {
 
 		register_rest_route(
 			$this->namespace,
+			'/pipelines/(?P<id>\d+)',
+			array(
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => array( $this, 'update_pipeline' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::DELETABLE,
+					'callback'            => array( $this, 'delete_pipeline' ),
+					'permission_callback' => array( $this, 'can_manage' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/pipelines/(?P<id>\d+)/stages',
+			array(
+				'methods'             => WP_REST_Server::EDITABLE,
+				'callback'            => array( $this, 'save_stages' ),
+				'permission_callback' => array( $this, 'can_manage' ),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/pipelines/(?P<id>\d+)/board',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
@@ -286,6 +313,87 @@ final class Rayetun_CRM_Rest_Pipeline {
 		$response->set_status( 201 );
 
 		return $response;
+	}
+
+	/**
+	 * PUT/PATCH /pipelines/{id}: rename, or make it the default (manage).
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function update_pipeline( WP_REST_Request $request ) {
+		$body = (array) $request->get_json_params();
+		$data = array();
+		if ( array_key_exists( 'name', $body ) ) {
+			$data['name'] = (string) $body['name'];
+		}
+		if ( array_key_exists( 'is_default', $body ) ) {
+			$data['is_default'] = $body['is_default'];
+		}
+
+		$result = Rayetun_CRM_Pipelines::update( (int) $request['id'], $data );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$updated = self::with_counts( array( Rayetun_CRM_Pipelines::get( (int) $request['id'] ) ) );
+
+		return rest_ensure_response( $updated[0] );
+	}
+
+	/**
+	 * DELETE /pipelines/{id} (manage). Body: { deals: move|delete,
+	 * pipeline_id, stage_map } when the pipeline has deals.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function delete_pipeline( WP_REST_Request $request ) {
+		$body = (array) $request->get_json_params();
+		$args = array(
+			'deals'       => isset( $body['deals'] ) ? (string) $body['deals'] : '',
+			'pipeline_id' => isset( $body['pipeline_id'] ) ? absint( $body['pipeline_id'] ) : 0,
+			'stage_map'   => isset( $body['stage_map'] ) && is_array( $body['stage_map'] ) ? $body['stage_map'] : array(),
+		);
+
+		$result = Rayetun_CRM_Pipelines::delete( (int) $request['id'], $args );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( array( 'deleted' => true ) + $result );
+	}
+
+	/**
+	 * PUT /pipelines/{id}/stages (manage): saves the whole stage list.
+	 * Body: { stages: [ { id, name, color, kind } ], reassign: { old: new } }.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function save_stages( WP_REST_Request $request ) {
+		$body     = (array) $request->get_json_params();
+		$stages   = isset( $body['stages'] ) && is_array( $body['stages'] ) ? $body['stages'] : null;
+		$reassign = isset( $body['reassign'] ) && is_array( $body['reassign'] ) ? $body['reassign'] : array();
+
+		if ( null === $stages ) {
+			return new WP_Error( 'rayetun_crm_stages_required', __( 'Send the list of stages.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		$result = Rayetun_CRM_Pipelines::save_stages( (int) $request['id'], $stages, $reassign );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$saved = self::with_counts( array( $result ) );
+
+		return rest_ensure_response( $saved[0] );
 	}
 
 	/**

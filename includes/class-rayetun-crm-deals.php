@@ -367,6 +367,77 @@ final class Rayetun_CRM_Deals {
 	}
 
 	/**
+	 * Moves a deal to another pipeline.
+	 *
+	 * Logs a `deal_pipeline` entry on the deal's timeline ("Moved from A to
+	 * B"), records the stage change in its history, and fires
+	 * `rayetun_crm_deal_stage_changed` (and `_won` / `_lost` when the new
+	 * stage is one) with the new stage.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param int $id          Deal ID.
+	 * @param int $pipeline_id Target pipeline ID.
+	 * @param int $stage_id    Stage in the target pipeline. Default 0: its
+	 *                         first open stage.
+	 * @return true|WP_Error
+	 */
+	public static function move_to_pipeline( $id, $pipeline_id, $stage_id = 0 ) {
+		global $wpdb;
+
+		$deal = self::get( $id );
+		if ( ! $deal ) {
+			return new WP_Error( 'rayetun_crm_deal_not_found', __( 'Deal not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
+		}
+
+		$pipeline_id = (int) $pipeline_id;
+		$target      = Rayetun_CRM_Pipelines::get( $pipeline_id );
+		if ( ! $target ) {
+			return new WP_Error( 'rayetun_crm_pipeline_not_found', __( 'Pipeline not found.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		$stage_id = (int) $stage_id;
+		if ( ! $stage_id ) {
+			$stage_id = Rayetun_CRM_Pipelines::matching_stage( array(), $target['stages'] );
+		}
+		if ( ! Rayetun_CRM_Pipelines::stage_in_pipeline( $stage_id, $pipeline_id ) ) {
+			return new WP_Error( 'rayetun_crm_bad_stage', __( 'That stage is not in the chosen pipeline.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		if ( $pipeline_id === (int) $deal['pipeline_id'] ) {
+			return self::move( $id, $stage_id );
+		}
+
+		$now  = current_time( 'mysql' );
+		$from = Rayetun_CRM_Pipelines::get( (int) $deal['pipeline_id'] );
+
+		$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			Rayetun_CRM_DB::table( 'deals' ),
+			array( 'pipeline_id' => $pipeline_id, 'stage_id' => $stage_id, 'stage_since' => $now, 'updated' => $now ),
+			array( 'id' => (int) $id ),
+			array( '%d', '%d', '%s', '%s' ),
+			array( '%d' )
+		);
+
+		Rayetun_CRM_Activities::log(
+			0,
+			'deal_pipeline',
+			array(
+				'from_pipeline' => (int) $deal['pipeline_id'],
+				'to_pipeline'   => $pipeline_id,
+				'from_name'     => $from ? $from['name'] : '',
+				'to_name'       => $target['name'],
+			),
+			(int) $id,
+			$now
+		);
+
+		self::stage_changed( (int) $id, $stage_id, (int) $deal['stage_id'], $now );
+
+		return true;
+	}
+
+	/**
 	 * Deletes a deal and the rows that belong to it.
 	 *
 	 * Removes the deal's contact links, file records (not the media library

@@ -9,6 +9,7 @@ import { pickPipeline, rememberPipeline, setUrlPipeline } from '../lib/pipeline-
 import DealPanel from './deal-panel';
 import PipelineTabs, { PANEL_ID, tabId } from './pipeline-tabs';
 import PipelineNew from './pipeline-new';
+import PipelineSettings from './pipeline-settings';
 
 function money( value, currency ) {
 	const n = Number( value || 0 );
@@ -39,6 +40,7 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 	const [ pendingNew, setPendingNew ] = useState( false );
 	const [ pipelines, setPipelines ] = useState( [] );
 	const [ creating, setCreating ] = useState( false );
+	const [ editing, setEditing ] = useState( false );
 	// Only the latest board request may update the screen (fast tab switching).
 	const boardRequest = useRef( 0 );
 
@@ -146,6 +148,17 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 		loadPipelines();
 	};
 
+	const onPipelineSaved = () => {
+		setEditing( false );
+		loadPipelines();
+		loadBoard( pipelineId );
+	};
+
+	const onPipelineDeleted = () => {
+		setEditing( false );
+		loadPipelines( true );
+	};
+
 	const onCreated = ( created ) => {
 		setCreating( false );
 		loadPipelines( true, created.id );
@@ -179,6 +192,11 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 				{ ! hasTabs && <strong className="rtcrm-pipeline__name">{ board && board.name }</strong> }
 				{ ! hasTabs && newButton }
 				<div className="rtcrm-spacer" />
+				{ canManage && board && (
+					<button type="button" className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setEditing( true ) }>
+						{ __( 'Edit pipeline', 'rayetun-crm' ) }
+					</button>
+				) }
 				{ canEdit && (
 					<button
 						className="rtcrm-btn rtcrm-btn--primary"
@@ -331,6 +349,17 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 					{ boardContent }
 				</div>
 			) : boardContent }
+
+			{ editing && board && (
+				<PipelineSettings
+					pipeline={ board }
+					stages={ stages }
+					pipelines={ pipelines }
+					onClose={ () => setEditing( false ) }
+					onSaved={ onPipelineSaved }
+					onDeleted={ onPipelineDeleted }
+				/>
+			) }
 
 			{ creating && (
 				<PipelineNew
