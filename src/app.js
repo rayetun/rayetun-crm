@@ -15,6 +15,7 @@ import Tasks from './views/tasks';
 import Reports from './views/reports';
 import Settings from './views/settings';
 import Onboarding from './views/onboarding';
+import { urlPipeline } from './lib/pipeline-memory';
 import BrandMark from './brand-mark';
 
 const NAV = [
@@ -27,7 +28,8 @@ const NAV = [
 ];
 
 export default function App() {
-	const [ view, setView ] = useState( 'dashboard' );
+	// A link with `&pipeline=ID` opens that pipeline's board.
+	const [ view, setView ] = useState( () => ( urlPipeline() ? 'pipeline' : 'dashboard' ) );
 	const [ intent, setIntent ] = useState( null );
 	const [ boot, setBoot ] = useState( null );
 	const [ error, setError ] = useState( null );

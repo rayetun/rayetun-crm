@@ -153,6 +153,7 @@ final class Rayetun_CRM_Admin {
 			'rayetunCRM',
 			array(
 				'restNamespace' => Rayetun_CRM_Rest::NAMESPACE,
+				'userId'        => get_current_user_id(),
 			)
 		);
 	}

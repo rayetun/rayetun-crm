@@ -1,10 +1,14 @@
 /**
- * Pipeline module — a drag-and-drop Kanban board of deals across stages.
+ * Pipeline module — a drag-and-drop Kanban board of deals across stages,
+ * with one tab per pipeline.
  */
-import { useState, useEffect, useCallback } from '@wordpress/element';
+import { useState, useEffect, useCallback, useRef } from '@wordpress/element';
 import { __, sprintf, _n } from '@wordpress/i18n';
 import { request, fetchCollection } from '../lib/api';
+import { pickPipeline, rememberPipeline, setUrlPipeline } from '../lib/pipeline-memory';
 import DealPanel from './deal-panel';
+import PipelineTabs, { PANEL_ID, tabId } from './pipeline-tabs';
+import PipelineNew from './pipeline-new';
 
 function money( value, currency ) {
 	const n = Number( value || 0 );
@@ -33,42 +37,73 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 	const [ dragId, setDragId ] = useState( 0 );
 	const [ dropStage, setDropStage ] = useState( 0 );
 	const [ pendingNew, setPendingNew ] = useState( false );
+	const [ pipelines, setPipelines ] = useState( [] );
+	const [ creating, setCreating ] = useState( false );
+	// Only the latest board request may update the screen (fast tab switching).
+	const boardRequest = useRef( 0 );
 
 	const loadBoard = useCallback( ( id ) => {
+		const ticket = ++boardRequest.current;
 		setLoading( true );
 		Promise.all( [
 			request( `pipelines/${ id }/board`, 'GET' ),
 			request( `pipelines/${ id }/analytics`, 'GET' ),
 		] )
 			.then( ( [ boardRes, statsRes ] ) => {
+				if ( ticket !== boardRequest.current ) {
+					return;
+				}
 				setBoard( boardRes.pipeline );
 				setAnalytics( statsRes );
 				setError( null );
 			} )
-			.catch( ( err ) => setError( errText( err, __( 'Failed to load the pipeline.', 'rayetun-crm' ) ) ) )
-			.finally( () => setLoading( false ) );
+			.catch( ( err ) => ticket === boardRequest.current && setError( errText( err, __( 'Failed to load the pipeline.', 'rayetun-crm' ) ) ) )
+			.finally( () => ticket === boardRequest.current && setLoading( false ) );
 	}, [] );
 
-	useEffect( () => {
-		request( 'pipelines', 'GET' )
+	const selectPipeline = useCallback( ( id ) => {
+		setPipelineId( id );
+		rememberPipeline( id );
+		setUrlPipeline( id );
+		loadBoard( id );
+	}, [ loadBoard ] );
+
+	// Loads the pipeline list (names, stages, open-deal counts). With `select`,
+	// also picks a pipeline to show: `preferred`, the URL, the remembered one,
+	// the default, then the first.
+	const loadPipelines = useCallback( ( select = false, preferred = 0 ) => {
+		return request( 'pipelines', 'GET' )
 			.then( ( list ) => {
-				if ( ! list.length ) {
+				const all = Array.isArray( list ) ? list : [];
+				setPipelines( all );
+				if ( ! select ) {
+					return;
+				}
+				if ( ! all.length ) {
 					setError( __( 'No pipeline found.', 'rayetun-crm' ) );
 					setLoading( false );
 					return;
 				}
-				setPipelineId( list[ 0 ].id );
-				loadBoard( list[ 0 ].id );
+				selectPipeline( pickPipeline( all, preferred ) );
 			} )
 			.catch( ( err ) => {
-				setError( errText( err, __( 'Failed to load pipelines.', 'rayetun-crm' ) ) );
-				setLoading( false );
+				if ( select ) {
+					setError( errText( err, __( 'Failed to load pipelines.', 'rayetun-crm' ) ) );
+					setLoading( false );
+				}
 			} );
+	}, [ selectPipeline ] );
+
+	// Leaving the Pipeline screen takes `&pipeline=` out of the URL again.
+	useEffect( () => () => setUrlPipeline( 0 ), [] );
+
+	useEffect( () => {
+		loadPipelines( true );
 
 		fetchCollection( 'contacts', { per_page: 100, orderby: 'first_name', order: 'asc' } )
 			.then( ( res ) => setContacts( res.items ) )
 			.catch( () => setContacts( [] ) );
-	}, [ loadBoard ] );
+	}, [ loadPipelines ] );
 
 	// Arrived via a dashboard quick link: remember the request, then open the
 	// new-deal panel once the board (and its stages) have loaded.
@@ -99,6 +134,7 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 		try {
 			await request( `deals/${ dealId }/move`, 'PUT', { stage_id: stageId } );
 			loadBoard( pipelineId );
+			loadPipelines();
 		} catch ( err ) {
 			setError( err.message || __( 'Could not move the deal.', 'rayetun-crm' ) );
 		}
@@ -107,6 +143,12 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 	const onSaved = () => {
 		setPanel( null );
 		loadBoard( pipelineId );
+		loadPipelines();
+	};
+
+	const onCreated = ( created ) => {
+		setCreating( false );
+		loadPipelines( true, created.id );
 	};
 
 	if ( loading && ! board ) {
@@ -118,11 +160,24 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 	}
 
 	const stages = board ? board.stages : [];
+	const hasTabs = pipelines.length > 1;
 
-	return (
-		<div className="rtcrm-pipeline">
+	const newButton = canManage && (
+		<button
+			type="button"
+			className={ hasTabs ? 'rtcrm-btn rtcrm-btn--ghost rtcrm-ptabs__new' : 'rtcrm-linkbtn rtcrm-ptabs__link' }
+			onClick={ () => setCreating( true ) }
+		>
+			{ __( '+ New pipeline', 'rayetun-crm' ) }
+		</button>
+	);
+
+	// Inside the tab panel: "+ Add deal" adds to the pipeline on screen.
+	const boardContent = (
+		<>
 			<div className="rtcrm-toolbar">
-				<strong className="rtcrm-pipeline__name">{ board && board.name }</strong>
+				{ ! hasTabs && <strong className="rtcrm-pipeline__name">{ board && board.name }</strong> }
+				{ ! hasTabs && newButton }
 				<div className="rtcrm-spacer" />
 				{ canEdit && (
 					<button
@@ -253,6 +308,37 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 					</div>
 				) ) }
 			</div>
+		</>
+	);
+
+	return (
+		<div className="rtcrm-pipeline">
+			{ hasTabs && (
+				<div className="rtcrm-ptabs__bar">
+					<PipelineTabs pipelines={ pipelines } selected={ pipelineId } onSelect={ selectPipeline } />
+					{ newButton }
+				</div>
+			) }
+
+			{ hasTabs ? (
+				<div
+					id={ PANEL_ID }
+					role="tabpanel"
+					aria-labelledby={ tabId( pipelineId ) }
+					aria-busy={ loading }
+					className="rtcrm-ptabs__panel"
+				>
+					{ boardContent }
+				</div>
+			) : boardContent }
+
+			{ creating && (
+				<PipelineNew
+					pipelines={ pipelines }
+					onClose={ () => setCreating( false ) }
+					onCreated={ onCreated }
+				/>
+			) }
 
 			{ panel && (
 				<DealPanel

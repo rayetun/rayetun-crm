@@ -52,7 +52,7 @@ final class Rayetun_CRM_Rest_Pipeline {
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'create_pipeline' ),
-					'permission_callback' => array( $this, 'can_edit' ),
+					'permission_callback' => array( $this, 'can_manage' ),
 				),
 			)
 		);
@@ -232,33 +232,57 @@ final class Rayetun_CRM_Rest_Pipeline {
 	}
 
 	/**
-	 * GET /pipelines.
+	 * GET /pipelines: all pipelines with their stages and open-deal counts.
 	 *
 	 * @since 1.0.0
+	 * @since 1.2.0 Each pipeline has `open_count`.
 	 *
 	 * @return WP_REST_Response
 	 */
 	public function get_pipelines() {
-		return rest_ensure_response( Rayetun_CRM_Pipelines::all() );
+		return rest_ensure_response( self::with_counts( Rayetun_CRM_Pipelines::all() ) );
 	}
 
 	/**
-	 * POST /pipelines.
+	 * Adds `open_count` to each pipeline.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param array[] $pipelines Pipelines.
+	 * @return array[]
+	 */
+	private static function with_counts( array $pipelines ) {
+		$counts = Rayetun_CRM_Pipelines::open_counts();
+		foreach ( $pipelines as &$pipeline ) {
+			$pipeline['open_count'] = isset( $counts[ $pipeline['id'] ] ) ? $counts[ $pipeline['id'] ] : 0;
+		}
+		unset( $pipeline );
+
+		return $pipelines;
+	}
+
+	/**
+	 * POST /pipelines: creates a pipeline (manage capability).
 	 *
 	 * @since 1.0.0
+	 * @since 1.2.0 Accepts `copy_from`; needs the manage capability.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function create_pipeline( WP_REST_Request $request ) {
 		$body = (array) $request->get_json_params();
-		$id   = Rayetun_CRM_Pipelines::create( isset( $body['name'] ) ? $body['name'] : '' );
+		$id   = Rayetun_CRM_Pipelines::create(
+			isset( $body['name'] ) ? (string) $body['name'] : '',
+			array( 'copy_from' => isset( $body['copy_from'] ) ? absint( $body['copy_from'] ) : 0 )
+		);
 
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
 
-		$response = rest_ensure_response( Rayetun_CRM_Pipelines::get( $id ) );
+		$created  = self::with_counts( array( Rayetun_CRM_Pipelines::get( $id ) ) );
+		$response = rest_ensure_response( $created[0] );
 		$response->set_status( 201 );
 
 		return $response;
