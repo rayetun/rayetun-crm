@@ -1109,3 +1109,12 @@
 .rtcrm-issue { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var( --rtcrm-border ); border-radius: 10px; }
 .rtcrm-issue legend { padding: 0 4px; font-size: 14px; font-weight: 600; color: var( --rtcrm-text ); }
 .rtcrm-issue .rtcrm-field-hint { margin: 0 0 6px; }
+
+/* Compact pipeline dropdown in report cards (1.2.0). */
+.rtcrm-minipick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var( --rtcrm-muted ); }
+.rtcrm-minipick select {
+	height: 32px; max-width: 200px; padding: 0 28px 0 10px;
+	border: 1px solid var( --rtcrm-border ); border-radius: 8px;
+	background-color: var( --rtcrm-surface ); color: var( --rtcrm-text ); font-size: 13px;
+}
+.rtcrm-minipick select:focus { outline: 2px solid var( --rtcrm-accent-soft ); border-color: var( --rtcrm-accent ); }

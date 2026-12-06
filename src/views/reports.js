@@ -8,12 +8,15 @@ import { request } from '../lib/api';
 import { LineChart, DonutChart, BarList } from '../lib/charts';
 import { downloadCSV } from '../lib/csv';
 import FunnelReport from './funnel-report';
+import PipelinePicker from './pipeline-picker';
+import { rememberedPipeline } from '../lib/pipeline-memory';
 
 export default function Reports( { canDeals } ) {
 	const [ period, setPeriod ] = useState( 'week' );
 	const [ overTime, setOverTime ] = useState( null );
 	const [ sources, setSources ] = useState( null );
 	const [ pipeline, setPipeline ] = useState( null );
+	const [ stagePipeline, setStagePipeline ] = useState( rememberedPipeline );
 	const [ error, setError ] = useState( null );
 
 	useEffect( () => {
@@ -23,13 +26,16 @@ export default function Reports( { canDeals } ) {
 	}, [ period ] );
 
 	useEffect( () => {
-		Promise.all( [
-			request( 'reports/sources', 'GET' ),
-			request( 'reports/pipeline', 'GET' ),
-		] )
-			.then( ( [ s, p ] ) => { setSources( s ); setPipeline( p ); } )
+		request( 'reports/sources', 'GET' )
+			.then( setSources )
 			.catch( ( err ) => setError( err.message ) );
 	}, [] );
+
+	useEffect( () => {
+		request( stagePipeline ? `reports/pipeline?pipeline=${ stagePipeline }` : 'reports/pipeline', 'GET' )
+			.then( setPipeline )
+			.catch( ( err ) => setError( err.message ) );
+	}, [ stagePipeline ] );
 
 	const exportOverTime = () =>
 		downloadCSV( 'contacts-over-time.csv', [ __( 'Period', 'rayetun-crm' ), __( 'Contacts', 'rayetun-crm' ) ], ( overTime || [] ).map( ( d ) => [ d.label, d.count ] ) );
@@ -82,6 +88,7 @@ export default function Reports( { canDeals } ) {
 					<div className="rtcrm-report__head">
 						<h3 className="rtcrm-card__h">{ __( 'Deals per stage now', 'rayetun-crm' ) }</h3>
 						<div className="rtcrm-spacer" />
+						{ canDeals && pipeline && <PipelinePicker value={ pipeline.pipeline_id } onChange={ setStagePipeline } /> }
 						<button className="rtcrm-btn rtcrm-btn--ghost" onClick={ exportPipeline } disabled={ ! pipeline }>{ __( 'Export CSV', 'rayetun-crm' ) }</button>
 					</div>
 					{ pipeline ? (
