@@ -42,6 +42,7 @@ delete_option( 'rayetun_crm_installed_at' );
 delete_option( 'rayetun_crm_modules' );
 delete_option( 'rayetun_crm_email_templates' );
 delete_option( 'rayetun_crm_stage_history_since' );
+delete_option( 'rayetun_crm_db_upgrade_lock' );
 
 // Remove per-user onboarding + saved-view meta.
 delete_metadata( 'user', 0, 'rayetun_crm_onboarded', '', true );
