@@ -95,6 +95,14 @@ export function activityText( a ) {
 			to
 		);
 	}
+	if ( a.type === 'deal_pipeline' ) {
+		return sprintf(
+			/* translators: 1: previous pipeline, 2: new pipeline. */
+			__( 'Pipeline changed from %1$s to %2$s', 'rayetun-crm' ),
+			a.data.from_name || __( 'a deleted pipeline', 'rayetun-crm' ),
+			a.data.to_name || __( 'a deleted pipeline', 'rayetun-crm' )
+		);
+	}
 	if ( a.type === 'order' ) {
 		return sprintf(
 			/* translators: 1: order number, 2: currency symbol, 3: total. */

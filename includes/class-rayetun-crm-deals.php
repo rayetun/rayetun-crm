@@ -290,6 +290,25 @@ final class Rayetun_CRM_Deals {
 			}
 		}
 
+		// Another pipeline: the stage must belong to it (default: its first
+		// open stage). The move itself happens after the other fields are
+		// saved, through move_to_pipeline().
+		$to_pipeline = 0;
+		$to_stage    = 0;
+		if ( isset( $update['pipeline_id'] ) && (int) $update['pipeline_id'] !== (int) $current['pipeline_id'] ) {
+			$to_pipeline = (int) $update['pipeline_id'];
+			if ( ! Rayetun_CRM_Pipelines::get( $to_pipeline ) ) {
+				return new WP_Error( 'rayetun_crm_pipeline_not_found', __( 'Pipeline not found.', 'rayetun-crm' ), array( 'status' => 400 ) );
+			}
+			$to_stage = isset( $update['stage_id'] ) ? (int) $update['stage_id'] : 0;
+			if ( $to_stage && ! Rayetun_CRM_Pipelines::stage_in_pipeline( $to_stage, $to_pipeline ) ) {
+				return new WP_Error( 'rayetun_crm_bad_stage', __( 'That stage is not in the chosen pipeline.', 'rayetun-crm' ), array( 'status' => 400 ) );
+			}
+			unset( $update['pipeline_id'], $update['stage_id'] );
+		} else {
+			unset( $update['pipeline_id'] );
+		}
+
 		// A stage change via update also resets the stage timer.
 		$moved = false;
 		if ( isset( $update['stage_id'] ) ) {
@@ -318,6 +337,10 @@ final class Rayetun_CRM_Deals {
 		// Changing the stage in the edit form is a move like a drag on the board.
 		if ( $moved ) {
 			self::stage_changed( $id, (int) $update['stage_id'], (int) $current['stage_id'], $update['stage_since'] );
+		}
+
+		if ( $to_pipeline ) {
+			return self::move_to_pipeline( $id, $to_pipeline, $to_stage );
 		}
 
 		return true;

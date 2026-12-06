@@ -34,9 +34,16 @@ function toForm( deal, stageId ) {
 	};
 }
 
-export default function DealPanel( { deal, stageId, pipelineId, stages, contacts, canEdit, canManage = false, onClose, onSaved, onDeleted } ) {
+// First open stage of a list (deals moved to another pipeline land there).
+function firstOpenStage( list ) {
+	const open = list.find( ( s ) => ! s.is_won && ! s.is_lost );
+	return open || list[ 0 ] || null;
+}
+
+export default function DealPanel( { deal, stageId, pipelineId, stages, pipelines = [], contacts, canEdit, canManage = false, onClose, onSaved, onDeleted } ) {
 	const isNew = ! deal || ! deal.id;
 	const [ form, setForm ] = useState( toForm( deal, stageId ) );
+	const [ pipeline, setPipeline ] = useState( pipelineId );
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( null );
 	const dialogRef = useDialog( onClose );
@@ -46,6 +53,7 @@ export default function DealPanel( { deal, stageId, pipelineId, stages, contacts
 
 	useEffect( () => {
 		setForm( toForm( deal, stageId ) );
+		setPipeline( pipelineId );
 		setError( null );
 		setLogOpen( false );
 		setActivities( [] );
@@ -54,7 +62,26 @@ export default function DealPanel( { deal, stageId, pipelineId, stages, contacts
 				.then( ( items ) => setActivities( Array.isArray( items ) ? items : [] ) )
 				.catch( () => setActivities( [] ) );
 		}
-	}, [ deal, stageId ] );
+	}, [ deal, stageId, pipelineId ] );
+
+	// Stage options follow the chosen pipeline. The board's own stages are
+	// the freshest for the current one; others come from the pipeline list.
+	const other = pipelines.find( ( p ) => p.id === pipeline );
+	const stageOptions = pipeline === pipelineId || ! other ? stages : ( other.stages || [] );
+
+	const changePipeline = ( e ) => {
+		const id = parseInt( e.target.value, 10 );
+		const target = pipelines.find( ( p ) => p.id === id );
+		const list = id === pipelineId || ! target ? stages : ( target.stages || [] );
+		let stage = firstOpenStage( list );
+		if ( id === pipelineId && deal && deal.stage_id ) {
+			stage = { id: deal.stage_id };
+		} else if ( id === pipelineId && ! deal && stageId ) {
+			stage = { id: stageId };
+		}
+		setPipeline( id );
+		setForm( ( p ) => ( { ...p, stage_id: stage ? stage.id : 0 } ) );
+	};
 
 	// Logged entries also go on this contact's timeline (the deal's first contact).
 	const firstContact = deal && deal.contacts && deal.contacts[ 0 ] ? deal.contacts[ 0 ] : null;
@@ -92,7 +119,7 @@ export default function DealPanel( { deal, stageId, pipelineId, stages, contacts
 			close_date: form.close_date,
 			probability: form.probability,
 			stage_id: parseInt( form.stage_id, 10 ),
-			pipeline_id: pipelineId,
+			pipeline_id: pipeline,
 			description: form.description,
 			contact_ids: form.contact_id ? [ parseInt( form.contact_id, 10 ) ] : [],
 		};
@@ -152,11 +179,22 @@ export default function DealPanel( { deal, stageId, pipelineId, stages, contacts
 						</label>
 					</div>
 
+					{ pipelines.length > 1 && (
+						<label className="rtcrm-field">
+							<span>{ __( 'Pipeline', 'rayetun-crm' ) }</span>
+							<select value={ pipeline } onChange={ changePipeline }>
+								{ pipelines.map( ( p ) => (
+									<option key={ p.id } value={ p.id }>{ p.name }</option>
+								) ) }
+							</select>
+						</label>
+					) }
+
 					<div className="rtcrm-field-row">
 						<label className="rtcrm-field">
 							<span>{ __( 'Stage', 'rayetun-crm' ) }</span>
 							<select value={ form.stage_id } onChange={ set( 'stage_id' ) }>
-								{ stages.map( ( s ) => (
+								{ stageOptions.map( ( s ) => (
 									<option key={ s.id } value={ s.id }>{ s.name }</option>
 								) ) }
 							</select>

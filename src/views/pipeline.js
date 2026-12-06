@@ -375,6 +375,7 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 					stageId={ panel.stageId }
 					pipelineId={ pipelineId }
 					stages={ stages }
+					pipelines={ pipelines }
 					contacts={ contacts }
 					canEdit={ canEdit }
 					canManage={ canManage }
