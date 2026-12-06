@@ -207,6 +207,19 @@ final class Rayetun_CRM_Deals {
 			self::set_contacts( $id, $data['contact_ids'] );
 		}
 
+		/**
+		 * Fires after a deal is created and its contacts are linked.
+		 *
+		 * Fires for every new deal: the board and the REST API, lead capture
+		 * with a pipeline, WooCommerce orders and CSV import.
+		 *
+		 * @since 1.2.0
+		 *
+		 * @param int   $id   New deal ID.
+		 * @param array $deal The deal, as `Rayetun_CRM_Deals::get()` returns it.
+		 */
+		do_action( 'rayetun_crm_deal_created', $id, self::get( $id ) );
+
 		return $id;
 	}
 

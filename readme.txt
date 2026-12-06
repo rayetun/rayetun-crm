@@ -203,7 +203,7 @@ Two hooks with similar names do opposite jobs:
 * `rayetun_crm_capture_lead` is a **command**: you fire it to send a lead in.
 * `rayetun_crm_lead_captured` is an **event**: the CRM fires it after a lead is saved, with the contact ID, the lead data and the new deal ID (or 0).
 
-Other events you can listen to: `rayetun_crm_contact_created`, `rayetun_crm_contact_updated`, `rayetun_crm_contact_deleted`, `rayetun_crm_contacts_merged`, `rayetun_crm_tag_added`, `rayetun_crm_tag_removed`, `rayetun_crm_deal_stage_changed`, `rayetun_crm_deal_won`, `rayetun_crm_deal_lost`, `rayetun_crm_deal_deleted`, `rayetun_crm_task_completed`, `rayetun_crm_activity_logged`, `rayetun_crm_activity_deleted` and `rayetun_crm_order_synced`.
+Other events you can listen to: `rayetun_crm_contact_created`, `rayetun_crm_contact_updated`, `rayetun_crm_contact_deleted`, `rayetun_crm_contacts_merged`, `rayetun_crm_tag_added`, `rayetun_crm_tag_removed`, `rayetun_crm_deal_created`, `rayetun_crm_deal_stage_changed`, `rayetun_crm_deal_won`, `rayetun_crm_deal_lost`, `rayetun_crm_deal_deleted`, `rayetun_crm_task_completed`, `rayetun_crm_activity_logged`, `rayetun_crm_activity_deleted` and `rayetun_crm_order_synced`.
 
 To change a contact's tags from code, use `Rayetun_CRM_Contacts::add_tags( $contact_id, $names )` and `Rayetun_CRM_Contacts::remove_tags( $contact_id, $names )`. Both return the names that actually changed.
 
@@ -212,6 +212,9 @@ To change a contact's tags from code, use `Rayetun_CRM_Contacts::add_tags( $cont
 This plugin does not connect to any external services. All data stays in your own WordPress database and no information is sent off-site. There is no telemetry, no account, and no phone-home.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: Developer hook `rayetun_crm_deal_created`, with the deal ID and the deal. It fires for every new deal: from the board, the REST API, lead capture, WooCommerce orders and CSV import.
 
 = 1.1.1 =
 * Fix: After updating to 1.1.0, leads sent from forms, `rayetun_crm_capture_lead()` and WooCommerce orders failed with "Could not create the contact." until someone opened wp-admin, because the database update only ran there. It now runs on the first request of any kind, and requests that arrive while it runs wait for it.
