@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: RayEtun CRM – Sales Pipeline & Lead Management 1.1.0\n"
+"Project-Id-Version: RayEtun CRM – Sales Pipeline & Lead Management 1.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/rayetun-crm\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-03T16:33:12+00:00\n"
+"POT-Creation-Date: 2026-12-06T18:32:11+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rayetun-crm\n"
@@ -57,12 +57,13 @@ msgid "Contact not found."
 msgstr ""
 
 #: includes/class-rayetun-crm-activities.php:132
-#: includes/class-rayetun-crm-deals.php:229
-#: includes/class-rayetun-crm-deals.php:289
-#: includes/class-rayetun-crm-deals.php:339
-#: includes/rest/class-rayetun-crm-rest-pipeline.php:152
-#: includes/rest/class-rayetun-crm-rest-pipeline.php:175
-#: includes/rest/class-rayetun-crm-rest-pipeline.php:330
+#: includes/class-rayetun-crm-deals.php:280
+#: includes/class-rayetun-crm-deals.php:363
+#: includes/class-rayetun-crm-deals.php:413
+#: includes/class-rayetun-crm-deals.php:484
+#: includes/rest/class-rayetun-crm-rest-pipeline.php:179
+#: includes/rest/class-rayetun-crm-rest-pipeline.php:202
+#: includes/rest/class-rayetun-crm-rest-pipeline.php:462
 msgid "Deal not found."
 msgstr ""
 
@@ -278,28 +279,38 @@ msgid "%1$s: “%2$s” is not a web address."
 msgstr ""
 
 #: includes/class-rayetun-crm-deals.php:36
-#: includes/class-rayetun-crm-reports.php:231
+#: includes/class-rayetun-crm-deals.php:301
+#: includes/class-rayetun-crm-deals.php:419
+#: includes/class-rayetun-crm-pipelines.php:191
+#: includes/class-rayetun-crm-pipelines.php:242
+#: includes/class-rayetun-crm-pipelines.php:350
+#: includes/class-rayetun-crm-reports.php:262
 msgid "Pipeline not found."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:176
+#: includes/class-rayetun-crm-deals.php:214
 msgid "A deal title is required."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:186
+#: includes/class-rayetun-crm-deals.php:224
 msgid "The pipeline has no stages."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:201
-#: src/views/deal-panel.js:106
+#: includes/class-rayetun-crm-deals.php:239
+#: src/views/deal-panel.js:133
 msgid "Could not save the deal."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:294
+#: includes/class-rayetun-crm-deals.php:305
+#: includes/class-rayetun-crm-deals.php:427
+msgid "That stage is not in the chosen pipeline."
+msgstr ""
+
+#: includes/class-rayetun-crm-deals.php:368
 msgid "That stage is not in this pipeline."
 msgstr ""
 
-#: includes/class-rayetun-crm-deals.php:371
+#: includes/class-rayetun-crm-deals.php:516
 msgid "Could not delete the deal. Nothing was changed."
 msgstr ""
 
@@ -399,36 +410,40 @@ msgid "Sales Pipeline"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:74
-#: includes/class-rayetun-crm-pipelines.php:157
+#: includes/class-rayetun-crm-pipelines.php:554
 msgid "New Lead"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:75
-#: includes/class-rayetun-crm-pipelines.php:158
+#: includes/class-rayetun-crm-pipelines.php:555
 msgid "Qualified"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:76
-#: includes/class-rayetun-crm-pipelines.php:159
+#: includes/class-rayetun-crm-pipelines.php:556
 msgid "Proposal Sent"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:77
-#: includes/class-rayetun-crm-pipelines.php:160
+#: includes/class-rayetun-crm-pipelines.php:557
 msgid "Negotiation"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:78
-#: includes/class-rayetun-crm-pipelines.php:161
+#: includes/class-rayetun-crm-pipelines.php:558
 #: src/views/funnel-report.js:100
 #: src/views/funnel-report.js:195
+#: src/views/pipeline-new.js:90
+#: src/views/pipeline-settings.js:16
 msgid "Won"
 msgstr ""
 
 #: includes/class-rayetun-crm-install.php:79
-#: includes/class-rayetun-crm-pipelines.php:162
+#: includes/class-rayetun-crm-pipelines.php:559
 #: src/views/funnel-report.js:101
 #: src/views/funnel-report.js:199
+#: src/views/pipeline-new.js:91
+#: src/views/pipeline-settings.js:17
 msgid "Lost"
 msgstr ""
 
@@ -464,9 +479,9 @@ msgid "Lead data must be an array."
 msgstr ""
 
 #: includes/class-rayetun-crm-modules.php:53
-#: src/app.js:22
-#: src/views/reports.js:35
-#: src/views/reports.js:38
+#: src/app.js:23
+#: src/views/reports.js:41
+#: src/views/reports.js:44
 msgid "Contacts"
 msgstr ""
 
@@ -475,7 +490,7 @@ msgid "The contact database with custom fields, tags, notes and a full activity 
 msgstr ""
 
 #: includes/class-rayetun-crm-modules.php:59
-#: src/app.js:21
+#: src/app.js:22
 msgid "Dashboard"
 msgstr ""
 
@@ -484,7 +499,7 @@ msgid "At-a-glance KPIs, hot leads, pipeline value and a recent-activity feed."
 msgstr ""
 
 #: includes/class-rayetun-crm-modules.php:65
-#: src/app.js:25
+#: src/app.js:26
 msgid "Reports"
 msgstr ""
 
@@ -536,45 +551,106 @@ msgstr ""
 msgid "Turn paid orders into contacts with purchase history and optional auto-deals."
 msgstr ""
 
-#: includes/class-rayetun-crm-pipelines.php:132
+#: includes/class-rayetun-crm-pipelines.php:140
+#: includes/class-rayetun-crm-pipelines.php:199
 msgid "A pipeline name is required."
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:165
+#: includes/class-rayetun-crm-pipelines.php:147
+msgid "The pipeline to copy stages from was not found."
+msgstr ""
+
+#: includes/class-rayetun-crm-pipelines.php:158
+#: src/views/pipeline-settings.js:207
+msgid "Could not save the pipeline."
+msgstr ""
+
+#: includes/class-rayetun-crm-pipelines.php:245
+#: src/views/pipeline-settings.js:466
+msgid "The default pipeline can’t be deleted. Make another pipeline the default first."
+msgstr ""
+
+#: includes/class-rayetun-crm-pipelines.php:251
+#: src/views/pipeline-settings.js:468
+msgid "The last pipeline can’t be deleted."
+msgstr ""
+
+#: includes/class-rayetun-crm-pipelines.php:264
+msgid "Choose another pipeline for the deals."
+msgstr ""
+
+#: includes/class-rayetun-crm-pipelines.php:275
+msgid "Each stage must map to a stage in the pipeline the deals go to."
+msgstr ""
+
+#. translators: %d: number of deals.
+#: includes/class-rayetun-crm-pipelines.php:307
+#, php-format
+msgid "This pipeline has %d deal. Move it to another pipeline or delete it first."
+msgid_plural "This pipeline has %d deals. Move them to another pipeline or delete them first."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-rayetun-crm-pipelines.php:366
+msgid "A stage in the list is not in this pipeline."
+msgstr ""
+
+#: includes/class-rayetun-crm-pipelines.php:369
+msgid "A stage is in the list twice."
+msgstr ""
+
+#: includes/class-rayetun-crm-pipelines.php:373
+#: src/views/pipeline-settings.js:90
+msgid "Every stage needs a name."
+msgstr ""
+
+#: includes/class-rayetun-crm-pipelines.php:395
+msgid "A pipeline needs at least one Open stage, one Won stage and one Lost stage."
+msgstr ""
+
+#. translators: 1: stage name, 2: number of deals.
+#: includes/class-rayetun-crm-pipelines.php:413
+#, php-format
+msgid "The stage \"%1$s\" has %2$d deal. Choose a stage to move it to before deleting the stage."
+msgid_plural "The stage \"%1$s\" has %2$d deals. Choose a stage to move them to before deleting the stage."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-rayetun-crm-reports.php:192
 msgid "Unknown"
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:238
+#: includes/class-rayetun-crm-reports.php:269
 msgid "Dates must be in the format YYYY-MM-DD."
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:242
+#: includes/class-rayetun-crm-reports.php:273
 #: src/views/funnel-report.js:67
 msgid "The start date is after the end date."
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:260
+#: includes/class-rayetun-crm-reports.php:291
 msgid "Split by a tag or by a contact field of the \"select\" type."
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:399
+#: includes/class-rayetun-crm-reports.php:430
 #: src/views/funnel-report.js:132
 msgid "Tag"
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:405
+#: includes/class-rayetun-crm-reports.php:436
 msgid "All deals"
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:425
+#: includes/class-rayetun-crm-reports.php:456
 msgid "No contact"
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:463
+#: includes/class-rayetun-crm-reports.php:494
 msgid "No value"
 msgstr ""
 
-#: includes/class-rayetun-crm-reports.php:463
+#: includes/class-rayetun-crm-reports.php:494
 msgid "No tag"
 msgstr ""
 
@@ -629,6 +705,10 @@ msgstr ""
 
 #: includes/rest/class-rayetun-crm-rest-contacts.php:369
 msgid "You are not allowed to delete contacts."
+msgstr ""
+
+#: includes/rest/class-rayetun-crm-rest-pipeline.php:386
+msgid "Send the list of stages."
 msgstr ""
 
 #: includes/rest/class-rayetun-crm-rest-views.php:142
@@ -692,72 +772,74 @@ msgstr ""
 msgid "Show message"
 msgstr ""
 
-#: src/app.js:21
+#: src/app.js:22
 msgid "Your CRM at a glance."
 msgstr ""
 
-#: src/app.js:22
+#: src/app.js:23
 msgid "People and companies you work with."
 msgstr ""
 
-#: src/app.js:23
+#: src/app.js:24
+#: src/views/deal-panel.js:184
 #: src/views/funnel-report.js:123
 #: src/views/import-dialog.js:537
+#: src/views/pipeline-picker.js:24
 msgid "Pipeline"
 msgstr ""
 
-#: src/app.js:23
+#: src/app.js:24
 msgid "Move deals through your stages."
 msgstr ""
 
-#: src/app.js:24
+#: src/app.js:25
 msgid "Tasks"
 msgstr ""
 
-#: src/app.js:24
+#: src/app.js:25
 msgid "Follow-ups and reminders."
 msgstr ""
 
-#: src/app.js:25
+#: src/app.js:26
 msgid "Pipeline and lead insights."
 msgstr ""
 
-#: src/app.js:26
+#: src/app.js:27
 msgid "Settings"
 msgstr ""
 
-#: src/app.js:26
+#: src/app.js:27
 msgid "Configure RayEtun CRM."
 msgstr ""
 
-#: src/app.js:50
+#: src/app.js:52
 msgid "Failed to load."
 msgstr ""
 
-#: src/app.js:116
+#: src/app.js:118
 msgid "overdue tasks"
 msgstr ""
 
-#: src/app.js:140
+#: src/app.js:142
 #: src/views/contact-panel.js:877
 #: src/views/contacts.js:397
-#: src/views/dashboard.js:84
+#: src/views/dashboard.js:103
 #: src/views/funnel-report.js:155
 #: src/views/modules.js:81
-#: src/views/pipeline.js:113
-#: src/views/reports.js:68
-#: src/views/reports.js:78
-#: src/views/reports.js:100
+#: src/views/pipeline.js:168
+#: src/views/reports.js:74
+#: src/views/reports.js:84
+#: src/views/reports.js:107
 #: src/views/settings.js:90
 #: src/views/tasks.js:105
 msgid "Loading…"
 msgstr ""
 
-#: src/app.js:167
+#: src/app.js:169
 msgid "The Sales pipeline module is turned off. Enable it under Settings → Modules."
 msgstr ""
 
-#: src/app.js:173
+#: src/app.js:175
 msgid "The Tasks module is turned off. Enable it under Settings → Modules."
 msgstr ""
 
@@ -824,7 +906,8 @@ msgstr[1] ""
 
 #. translators: %d: number of deals.
 #: src/views/contact-panel.js:136
-#: src/views/pipeline.js:170
+#: src/views/pipeline-settings.js:315
+#: src/views/pipeline.js:243
 #, js-format
 msgid "%d deal"
 msgid_plural "%d deals"
@@ -885,17 +968,17 @@ msgid "Could not add the note."
 msgstr ""
 
 #: src/views/contact-panel.js:452
-#: src/views/deal-panel.js:64
+#: src/views/deal-panel.js:91
 msgid "Delete this logged activity? Its follow-up task stays on your task list."
 msgstr ""
 
 #: src/views/contact-panel.js:453
-#: src/views/deal-panel.js:65
+#: src/views/deal-panel.js:92
 msgid "Delete this entry? This cannot be undone."
 msgstr ""
 
 #: src/views/contact-panel.js:465
-#: src/views/deal-panel.js:76
+#: src/views/deal-panel.js:103
 msgid "Could not delete the entry."
 msgstr ""
 
@@ -908,9 +991,11 @@ msgid "Edit contact"
 msgstr ""
 
 #: src/views/contact-panel.js:487
-#: src/views/deal-panel.js:133
+#: src/views/deal-panel.js:160
 #: src/views/import-dialog.js:403
 #: src/views/log-activity.js:125
+#: src/views/pipeline-new.js:45
+#: src/views/pipeline-settings.js:232
 #: src/views/task-panel.js:83
 msgid "Close"
 msgstr ""
@@ -920,8 +1005,8 @@ msgid "Details"
 msgstr ""
 
 #: src/views/contact-panel.js:504
-#: src/views/dashboard.js:36
-#: src/views/deal-panel.js:194
+#: src/views/dashboard.js:38
+#: src/views/deal-panel.js:232
 msgid "Activity"
 msgstr ""
 
@@ -956,9 +1041,12 @@ msgstr ""
 #: src/views/contact-panel.js:556
 #: src/views/contact-panel.js:842
 #: src/views/contact-panel.js:897
-#: src/views/deal-panel.js:218
+#: src/views/deal-panel.js:256
 #: src/views/import-dialog.js:783
 #: src/views/log-activity.js:220
+#: src/views/pipeline-new.js:104
+#: src/views/pipeline-settings.js:414
+#: src/views/pipeline-settings.js:588
 #: src/views/task-panel.js:144
 msgid "Cancel"
 msgstr ""
@@ -1066,7 +1154,7 @@ msgstr ""
 #: src/views/contact-panel.js:720
 #: src/views/contacts.js:17
 #: src/views/import-dialog.js:24
-#: src/views/reports.js:38
+#: src/views/reports.js:44
 msgid "Source"
 msgstr ""
 
@@ -1105,7 +1193,7 @@ msgid "Last reply"
 msgstr ""
 
 #: src/views/contact-panel.js:799
-#: src/views/deal-panel.js:197
+#: src/views/deal-panel.js:235
 msgid "+ Log activity"
 msgstr ""
 
@@ -1150,24 +1238,25 @@ msgid "Add note"
 msgstr ""
 
 #: src/views/contact-panel.js:880
-#: src/views/dashboard.js:167
+#: src/views/dashboard.js:190
 msgid "No activity yet."
 msgstr ""
 
 #: src/views/contact-panel.js:892
 #: src/views/contacts.js:361
-#: src/views/deal-panel.js:213
+#: src/views/deal-panel.js:251
 #: src/views/email-templates.js:88
 #: src/views/settings.js:120
 #: src/views/task-panel.js:139
-#: src/views/timeline.js:168
+#: src/views/timeline.js:176
 msgid "Delete"
 msgstr ""
 
 #: src/views/contact-panel.js:901
-#: src/views/deal-panel.js:222
+#: src/views/deal-panel.js:260
 #: src/views/email-templates.js:112
 #: src/views/log-activity.js:223
+#: src/views/pipeline-settings.js:422
 #: src/views/task-panel.js:148
 msgid "Saving…"
 msgstr ""
@@ -1179,6 +1268,8 @@ msgstr ""
 #: src/views/contacts.js:15
 #: src/views/email-templates.js:68
 #: src/views/email-templates.js:101
+#: src/views/pipeline-new.js:52
+#: src/views/pipeline-settings.js:239
 msgid "Name"
 msgstr ""
 
@@ -1330,200 +1421,210 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: src/views/dashboard.js:16
+#: src/views/dashboard.js:18
 msgid "Note added"
 msgstr ""
 
-#: src/views/dashboard.js:19
+#: src/views/dashboard.js:21
 msgid "Status changed"
 msgstr ""
 
-#: src/views/dashboard.js:22
+#: src/views/dashboard.js:24
 #: src/views/timeline.js:50
 msgid "Contact created"
 msgstr ""
 
-#: src/views/dashboard.js:25
+#: src/views/dashboard.js:27
 msgid "Form submitted"
 msgstr ""
 
-#: src/views/dashboard.js:28
+#: src/views/dashboard.js:30
 msgid "Email sent"
 msgstr ""
 
 #. translators: 1: channel, e.g. "LinkedIn", 2: direction, e.g. "Received".
-#: src/views/dashboard.js:35
+#: src/views/dashboard.js:37
 #, js-format
 msgid "%1$s · %2$s"
 msgstr ""
 
-#: src/views/dashboard.js:41
+#: src/views/dashboard.js:43
 msgid "Contacts merged"
 msgstr ""
 
-#: src/views/dashboard.js:44
+#: src/views/dashboard.js:46
 msgid "Order placed"
 msgstr ""
 
-#: src/views/dashboard.js:68
+#: src/views/dashboard.js:73
 msgid "Add contact"
 msgstr ""
 
-#: src/views/dashboard.js:69
+#: src/views/dashboard.js:74
 msgid "Add deal"
 msgstr ""
 
-#: src/views/dashboard.js:70
+#: src/views/dashboard.js:75
 msgid "View reports"
 msgstr ""
 
-#: src/views/dashboard.js:71
+#: src/views/dashboard.js:76
 #: src/views/email-templates.js:58
 msgid "Email templates"
 msgstr ""
 
-#: src/views/dashboard.js:77
+#: src/views/dashboard.js:82
 msgid "Failed to load the dashboard."
 msgstr ""
 
-#: src/views/dashboard.js:93
+#. translators: %d: number of pipelines.
+#: src/views/dashboard.js:94
+#, js-format
+msgid "across %d pipeline"
+msgid_plural "across %d pipelines"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/dashboard.js:112
 msgid "Leads this week"
 msgstr ""
 
 #. translators: %d: change vs last week.
-#: src/views/dashboard.js:99
+#: src/views/dashboard.js:118
 #, js-format
 msgid "%d vs last week"
 msgstr ""
 
-#: src/views/dashboard.js:105
-#: src/views/pipeline.js:142
+#: src/views/dashboard.js:124
+#: src/views/pipeline.js:215
 msgid "Open pipeline"
 msgstr ""
 
-#: src/views/dashboard.js:107
+#: src/views/dashboard.js:126
 msgid "in active deals"
 msgstr ""
 
-#: src/views/dashboard.js:110
+#: src/views/dashboard.js:129
 msgid "Revenue this month"
 msgstr ""
 
-#: src/views/dashboard.js:112
+#: src/views/dashboard.js:131
 msgid "from won deals"
 msgstr ""
 
-#: src/views/dashboard.js:115
+#: src/views/dashboard.js:134
 msgid "Tasks due today"
 msgstr ""
 
 #. translators: %d: overdue tasks.
-#: src/views/dashboard.js:121
+#: src/views/dashboard.js:140
 #, js-format
 msgid "%d overdue"
 msgid_plural "%d overdue"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/dashboard.js:124
+#: src/views/dashboard.js:143
 msgid "nothing overdue"
 msgstr ""
 
-#: src/views/dashboard.js:131
+#: src/views/dashboard.js:150
 msgid "Quick actions"
 msgstr ""
 
-#: src/views/dashboard.js:146
+#: src/views/dashboard.js:165
 msgid "Today's hot leads"
 msgstr ""
 
-#: src/views/dashboard.js:147
+#: src/views/dashboard.js:166
 msgid "No leads yet."
 msgstr ""
 
-#: src/views/dashboard.js:160
+#: src/views/dashboard.js:180
 msgid "Pipeline value by stage"
 msgstr ""
 
-#: src/views/dashboard.js:166
+#: src/views/dashboard.js:189
 msgid "Recent activity"
 msgstr ""
 
-#: src/views/deal-panel.js:114
+#: src/views/deal-panel.js:141
 msgid "Delete this deal? This cannot be undone."
 msgstr ""
 
-#: src/views/deal-panel.js:122
+#: src/views/deal-panel.js:149
 msgid "Could not delete the deal."
 msgstr ""
 
-#: src/views/deal-panel.js:132
+#: src/views/deal-panel.js:159
 msgid "New deal"
 msgstr ""
 
-#: src/views/deal-panel.js:132
+#: src/views/deal-panel.js:159
 msgid "Edit deal"
 msgstr ""
 
-#: src/views/deal-panel.js:140
+#: src/views/deal-panel.js:167
 #: src/views/import-dialog.js:28
 msgid "Deal title"
 msgstr ""
 
-#: src/views/deal-panel.js:146
+#: src/views/deal-panel.js:173
 #: src/views/import-dialog.js:576
-#: src/views/reports.js:41
+#: src/views/reports.js:47
 msgid "Value"
 msgstr ""
 
-#: src/views/deal-panel.js:150
+#: src/views/deal-panel.js:177
 #: src/views/import-dialog.js:580
 msgid "Currency"
 msgstr ""
 
-#: src/views/deal-panel.js:157
+#: src/views/deal-panel.js:195
 #: src/views/funnel-report.js:105
 #: src/views/funnel-report.js:179
 #: src/views/import-dialog.js:551
-#: src/views/reports.js:41
+#: src/views/pipeline-settings.js:112
+#: src/views/pipeline-settings.js:169
+#: src/views/reports.js:47
 msgid "Stage"
 msgstr ""
 
-#: src/views/deal-panel.js:165
+#: src/views/deal-panel.js:203
 msgid "Probability %"
 msgstr ""
 
-#: src/views/deal-panel.js:172
+#: src/views/deal-panel.js:210
 msgid "Expected close"
 msgstr ""
 
-#: src/views/deal-panel.js:176
+#: src/views/deal-panel.js:214
 #: src/views/task-panel.js:123
 #: src/views/tasks.js:99
 msgid "Contact"
 msgstr ""
 
-#: src/views/deal-panel.js:178
+#: src/views/deal-panel.js:216
 #: src/views/log-activity.js:182
 #: src/views/task-panel.js:125
 msgid "— None —"
 msgstr ""
 
-#: src/views/deal-panel.js:187
+#: src/views/deal-panel.js:225
 #: src/views/task-panel.js:131
 msgid "Notes"
 msgstr ""
 
-#: src/views/deal-panel.js:202
+#: src/views/deal-panel.js:240
 msgid "Nothing logged on this deal yet."
 msgstr ""
 
-#: src/views/deal-panel.js:222
+#: src/views/deal-panel.js:260
 msgid "Save deal"
 msgstr ""
 
 #. translators: 1: deal title, 2: contact name.
-#: src/views/deal-panel.js:234
+#: src/views/deal-panel.js:272
 #, js-format
 msgid "%1$s · also on %2$s’s timeline"
 msgstr ""
@@ -1570,7 +1671,7 @@ msgstr ""
 
 #: src/views/funnel-report.js:105
 #: src/views/funnel-report.js:185
-#: src/views/reports.js:41
+#: src/views/reports.js:47
 msgid "Deals"
 msgstr ""
 
@@ -1583,9 +1684,9 @@ msgid "Funnel"
 msgstr ""
 
 #: src/views/funnel-report.js:115
-#: src/views/reports.js:57
-#: src/views/reports.js:76
-#: src/views/reports.js:85
+#: src/views/reports.js:63
+#: src/views/reports.js:82
+#: src/views/reports.js:92
 msgid "Export CSV"
 msgstr ""
 
@@ -2140,66 +2241,327 @@ msgstr ""
 msgid "Get started"
 msgstr ""
 
-#: src/views/pipeline.js:20
-msgid "The Sales pipeline module is turned off. Enable it under Settings → Modules, then reload this page."
+#: src/views/pipeline-new.js:34
+msgid "Could not create the pipeline."
 msgstr ""
 
-#: src/views/pipeline.js:48
-msgid "Failed to load the pipeline."
+#: src/views/pipeline-new.js:44
+msgid "New pipeline"
 msgstr ""
 
-#: src/views/pipeline.js:56
-msgid "No pipeline found."
+#: src/views/pipeline-new.js:57
+msgid "Starting stages"
 msgstr ""
 
-#: src/views/pipeline.js:64
-msgid "Failed to load pipelines."
+#: src/views/pipeline-new.js:60
+msgid "Default stages"
 msgstr ""
 
-#: src/views/pipeline.js:103
-msgid "Could not move the deal."
+#: src/views/pipeline-new.js:65
+msgid "Copy stages from another pipeline"
 msgstr ""
 
-#: src/views/pipeline.js:132
-msgid "+ Add deal"
+#: src/views/pipeline-new.js:72
+msgid "Four open stages, then Won and Lost. You can rename and change them afterwards."
+msgstr ""
+
+#: src/views/pipeline-new.js:79
+msgid "Copy stages from"
+msgstr ""
+
+#: src/views/pipeline-new.js:85
+msgid "Stages that will be copied"
+msgstr ""
+
+#: src/views/pipeline-new.js:96
+msgid "Only the stages are copied, not the deals."
+msgstr ""
+
+#: src/views/pipeline-new.js:107
+msgid "Creating…"
+msgstr ""
+
+#: src/views/pipeline-new.js:107
+msgid "Create pipeline"
+msgstr ""
+
+#: src/views/pipeline-settings.js:15
+msgid "Open"
+msgstr ""
+
+#: src/views/pipeline-settings.js:81
+msgid "Keep at least one Open stage."
+msgstr ""
+
+#: src/views/pipeline-settings.js:84
+msgid "Keep at least one Won stage."
+msgstr ""
+
+#: src/views/pipeline-settings.js:87
+msgid "Keep at least one Lost stage."
+msgstr ""
+
+#: src/views/pipeline-settings.js:95
+msgid "Choose where the deals of each deleted stage go."
+msgstr ""
+
+#. translators: 1: stage name, 2: position, 3: number of stages.
+#: src/views/pipeline-settings.js:111
+#, js-format
+msgid "%1$s moved to position %2$d of %3$d."
+msgstr ""
+
+#. translators: %s: stage name.
+#: src/views/pipeline-settings.js:168
+#, js-format
+msgid "Stage %s removed. It is deleted when you save."
+msgstr ""
+
+#: src/views/pipeline-settings.js:231
+#: src/views/pipeline.js:197
+msgid "Edit pipeline"
+msgstr ""
+
+#: src/views/pipeline-settings.js:245
+msgid "This is the default pipeline. Deals created without a pipeline, such as WooCommerce orders, go here."
+msgstr ""
+
+#: src/views/pipeline-settings.js:250
+msgid "Make this the default pipeline"
+msgstr ""
+
+#: src/views/pipeline-settings.js:254
+msgid "Stages"
+msgstr ""
+
+#: src/views/pipeline-settings.js:256
+msgid "Drag a stage, or use the arrow buttons, to change the order. Won and Lost stages close a deal."
+msgstr ""
+
+#: src/views/pipeline-settings.js:274
+msgid "Drag to reorder"
+msgstr ""
+
+#. translators: %s: stage name.
+#: src/views/pipeline-settings.js:283
+#, js-format
+msgid "Colour of %s"
+msgstr ""
+
+#: src/views/pipeline-settings.js:284
+#: src/views/pipeline-settings.js:307
+#: src/views/pipeline-settings.js:328
+#: src/views/pipeline-settings.js:339
+#: src/views/pipeline-settings.js:350
+msgid "new stage"
+msgstr ""
+
+#. translators: %d: stage position.
+#: src/views/pipeline-settings.js:295
+#, js-format
+msgid "Name of stage %d"
+msgstr ""
+
+#: src/views/pipeline-settings.js:298
+msgid "Stage name"
+msgstr ""
+
+#. translators: %s: stage name.
+#: src/views/pipeline-settings.js:306
+#, js-format
+msgid "Type of %s"
+msgstr ""
+
+#: src/views/pipeline-settings.js:312
+msgid "Deals in this stage"
+msgstr ""
+
+#: src/views/pipeline-settings.js:317
+msgid "New"
+msgstr ""
+
+#. translators: %s: stage name.
+#: src/views/pipeline-settings.js:327
+#, js-format
+msgid "Move %s up"
+msgstr ""
+
+#. translators: %s: stage name.
+#: src/views/pipeline-settings.js:338
+#, js-format
+msgid "Move %s down"
+msgstr ""
+
+#. translators: %s: stage name.
+#: src/views/pipeline-settings.js:349
+#, js-format
+msgid "Delete %s"
+msgstr ""
+
+#: src/views/pipeline-settings.js:359
+msgid "+ Add stage"
+msgstr ""
+
+#: src/views/pipeline-settings.js:364
+msgid "Deleted stages with deals"
+msgstr ""
+
+#. translators: 1: number of deals, 2: stage name.
+#: src/views/pipeline-settings.js:372
+#, js-format
+msgid "Move the %1$d deal in %2$s to"
+msgid_plural "Move the %1$d deals in %2$s to"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/pipeline-settings.js:381
+msgid "— Choose a stage —"
+msgstr ""
+
+#: src/views/pipeline-settings.js:385
+msgid "Keep stage"
+msgstr ""
+
+#: src/views/pipeline-settings.js:422
+msgid "Save changes"
+msgstr ""
+
+#: src/views/pipeline-settings.js:489
+msgid "Could not delete the pipeline."
+msgstr ""
+
+#: src/views/pipeline-settings.js:496
+#: src/views/pipeline-settings.js:595
+msgid "Delete pipeline"
+msgstr ""
+
+#: src/views/pipeline-settings.js:500
+msgid "Delete this pipeline…"
+msgstr ""
+
+#: src/views/pipeline-settings.js:507
+msgid "This pipeline has no deals."
+msgstr ""
+
+#. translators: %d: number of deals.
+#: src/views/pipeline-settings.js:513
+#, js-format
+msgid "What happens to its %d deal?"
+msgid_plural "What happens to its %d deals?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/views/pipeline-settings.js:519
+msgid "Move them to another pipeline"
+msgstr ""
+
+#: src/views/pipeline-settings.js:523
+msgid "Delete them, with their tasks and history"
+msgstr ""
+
+#: src/views/pipeline-settings.js:531
+msgid "Move deals to"
+msgstr ""
+
+#: src/views/pipeline-settings.js:540
+msgid "Deals in"
+msgstr ""
+
+#: src/views/pipeline-settings.js:541
+msgid "Go to stage"
+msgstr ""
+
+#. translators: 1: stage name, 2: number of deals.
+#: src/views/pipeline-settings.js:550
+#, js-format
+msgid "%1$s (%2$d)"
+msgstr ""
+
+#. translators: %s: stage name.
+#: src/views/pipeline-settings.js:561
+#, js-format
+msgid "Stage for the deals in %s"
+msgstr ""
+
+#. translators: %s: pipeline name.
+#: src/views/pipeline-settings.js:580
+#, js-format
+msgid "Type “%s” to confirm"
+msgstr ""
+
+#: src/views/pipeline-settings.js:595
+msgid "Deleting…"
+msgstr ""
+
+#: src/views/pipeline-tabs.js:78
+msgid "Pipelines"
 msgstr ""
 
 #. translators: %d: number of open deals.
-#: src/views/pipeline.js:146
+#: src/views/pipeline-tabs.js:103
+#: src/views/pipeline.js:219
 #, js-format
 msgid "%d open deal"
 msgid_plural "%d open deals"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/pipeline.js:151
+#: src/views/pipeline.js:25
+msgid "The Sales pipeline module is turned off. Enable it under Settings → Modules, then reload this page."
+msgstr ""
+
+#: src/views/pipeline.js:62
+msgid "Failed to load the pipeline."
+msgstr ""
+
+#: src/views/pipeline.js:85
+msgid "No pipeline found."
+msgstr ""
+
+#: src/views/pipeline.js:93
+msgid "Failed to load pipelines."
+msgstr ""
+
+#: src/views/pipeline.js:141
+msgid "Could not move the deal."
+msgstr ""
+
+#: src/views/pipeline.js:184
+msgid "+ New pipeline"
+msgstr ""
+
+#: src/views/pipeline.js:205
+msgid "+ Add deal"
+msgstr ""
+
+#: src/views/pipeline.js:224
 msgid "Win rate"
 msgstr ""
 
 #. translators: 1: number won, 2: number lost.
-#: src/views/pipeline.js:155
+#: src/views/pipeline.js:228
 #, js-format
 msgid "%1$d won · %2$d lost"
 msgstr ""
 
-#: src/views/pipeline.js:161
+#: src/views/pipeline.js:234
 msgid "Avg. days to close"
 msgstr ""
 
-#: src/views/pipeline.js:163
+#: src/views/pipeline.js:236
 msgid "won deals"
 msgstr ""
 
-#: src/views/pipeline.js:166
+#: src/views/pipeline.js:239
 msgid "Won this month"
 msgstr ""
 
-#: src/views/pipeline.js:178
+#: src/views/pipeline.js:251
 msgid "Tip: drag a card to move it between stages — or press Enter on a card to open it and change its stage."
 msgstr ""
 
 #. translators: 1: stage name, 2: number of deals.
-#: src/views/pipeline.js:189
+#: src/views/pipeline.js:262
 #, js-format
 msgid "%1$s, %2$d deal"
 msgid_plural "%1$s, %2$d deals"
@@ -2207,67 +2569,67 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: deal title, 2: deal value.
-#: src/views/pipeline.js:213
+#: src/views/pipeline.js:286
 #, js-format
 msgid "%1$s, %2$s. Press Enter to open and change its stage."
 msgstr ""
 
 #. translators: %d: number of days.
-#: src/views/pipeline.js:241
+#: src/views/pipeline.js:314
 #, js-format
 msgid "%d day in stage"
 msgid_plural "%d days in stage"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/pipeline.js:250
+#: src/views/pipeline.js:323
 msgid "No deals"
 msgstr ""
 
-#: src/views/reports.js:35
+#: src/views/reports.js:41
 msgid "Period"
 msgstr ""
 
-#: src/views/reports.js:51
-#: src/views/reports.js:62
+#: src/views/reports.js:57
+#: src/views/reports.js:68
 msgid "Contacts added over time"
 msgstr ""
 
-#: src/views/reports.js:54
+#: src/views/reports.js:60
 msgid "Weekly"
 msgstr ""
 
-#: src/views/reports.js:55
+#: src/views/reports.js:61
 msgid "Monthly"
 msgstr ""
 
 #. translators: %s: number of contacts.
-#: src/views/reports.js:65
+#: src/views/reports.js:71
 #, js-format
 msgid "%s contact"
 msgid_plural "%s contacts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/reports.js:74
-#: src/views/reports.js:78
+#: src/views/reports.js:80
+#: src/views/reports.js:84
 msgid "Lead sources"
 msgstr ""
 
-#: src/views/reports.js:78
+#: src/views/reports.js:84
 msgid "contacts"
 msgstr ""
 
-#: src/views/reports.js:78
+#: src/views/reports.js:84
 msgid "No data yet."
 msgstr ""
 
-#: src/views/reports.js:83
+#: src/views/reports.js:89
 msgid "Deals per stage now"
 msgstr ""
 
 #. translators: 1: win rate, 2: won, 3: lost.
-#: src/views/reports.js:93
+#: src/views/reports.js:100
 #, js-format
 msgid "Win rate %1$d%% · %2$d won · %3$d lost"
 msgstr ""
@@ -2520,20 +2882,31 @@ msgstr ""
 msgid "Moved from %1$s to %2$s"
 msgstr ""
 
-#. translators: 1: order number, 2: currency symbol, 3: total.
+#. translators: 1: previous pipeline, 2: new pipeline.
 #: src/views/timeline.js:101
+#, js-format
+msgid "Pipeline changed from %1$s to %2$s"
+msgstr ""
+
+#: src/views/timeline.js:102
+#: src/views/timeline.js:103
+msgid "a deleted pipeline"
+msgstr ""
+
+#. translators: 1: order number, 2: currency symbol, 3: total.
+#: src/views/timeline.js:109
 #, js-format
 msgid "Placed order #%1$s — %2$s%3$s"
 msgstr ""
 
-#: src/views/timeline.js:158
+#: src/views/timeline.js:166
 msgid "follow-up set"
 msgstr ""
 
-#: src/views/timeline.js:167
+#: src/views/timeline.js:175
 msgid "Delete note"
 msgstr ""
 
-#: src/views/timeline.js:167
+#: src/views/timeline.js:175
 msgid "Delete logged activity"
 msgstr ""

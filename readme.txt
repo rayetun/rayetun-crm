@@ -5,7 +5,7 @@ Tags:              crm, sales pipeline, lead management, lead capture, kanban
 Requires at least: 6.2
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.1.1
+Stable tag:        1.2.0
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,9 @@ Everything lives in your own WordPress database. There is no external account, n
 = 📊 Visual sales pipeline =
 
 * 🟦 **Drag-and-drop Kanban board** with colour-coded stages, or open a deal and change its stage from the keyboard
+* 🗂️ **Multiple pipelines**, one tab each with its open-deal count. Start a new pipeline with the default stages or a copy of another pipeline's stages
+* ✏️ **Edit a pipeline** in one panel: rename it, make it the default, add, rename, recolour, reorder and delete stages, and choose where the deals of a deleted stage go
+* 🔀 **Move a deal to another pipeline** from its edit panel; the move is kept on the deal's timeline
 * 💼 Deal records with value, currency, expected close date, probability, and linked contacts
 * 📈 Per-stage totals and a **pipeline analytics bar**: open value, win rate, average days to close, revenue won this month
 * ⏱️ Days-in-stage tracking on every deal card
@@ -74,7 +77,7 @@ Everything lives in your own WordPress database. There is no external account, n
 
 = 📈 Dashboard & reports =
 
-* 📊 A **dashboard** with leads this week, open pipeline value, revenue this month, hot leads, pipeline value by stage, quick-action shortcuts, and a recent-activity feed
+* 📊 A **dashboard** with leads this week, open pipeline value and revenue this month across all your pipelines, hot leads, pipeline value by stage for the pipeline you pick, quick-action shortcuts, and a recent-activity feed
 * 🔻 **Funnel report**: how many deals reached each stage and the conversion from the stage before, with won and lost totals. Split it by tag or by a dropdown field (for example, which offer you led with) and filter by the date deals were created
 * 📉 **Reports**: contacts added over time, lead-source breakdown, and deals per stage. Every report exports to CSV
 * 🖊️ Charts are hand-drawn inline SVG with `role="img"` labels and a text legend; no charting library loaded
@@ -214,7 +217,17 @@ This plugin does not connect to any external services. All data stays in your ow
 == Changelog ==
 
 = 1.2.0 =
+* New: Pipeline tabs. Each pipeline has a tab with its number of open deals, and the board opens on the pipeline you used last. A link with `&pipeline=ID` opens that pipeline.
+* New: "+ New pipeline" (administrators), with the default stages or a copy of another pipeline's stages.
+* New: "Edit pipeline" (administrators): rename a pipeline, make it the default, and add, rename, recolour, reorder or delete stages. Each pipeline needs at least one open, one won and one lost stage. When you delete a stage that has deals, you choose the stage they move to.
+* New: Delete a pipeline (administrators). Its deals either move to another pipeline, stage by stage, or are deleted with it. The default pipeline and the last pipeline can't be deleted.
+* New: Move a deal to another pipeline from its edit panel. The deal lands in the stage you pick (by default the first open stage), and its timeline shows the move.
+* New: The dashboard's Open pipeline and Revenue this month figures count every pipeline. The "Pipeline value by stage" card and the "Deals per stage now" report have a pipeline picker.
 * New: Developer hook `rayetun_crm_deal_created`, with the deal ID and the deal. It fires for every new deal: from the board, the REST API, lead capture, WooCommerce orders and CSV import.
+* New: REST routes to rename, set as default and delete a pipeline (`/pipelines/{id}`) and to save its stages (`/pipelines/{id}/stages`). `GET /pipelines` includes each pipeline's open-deal count, and `/dashboard` and `/reports/pipeline` accept a `pipeline` parameter.
+* Changed: Creating a pipeline through `POST /pipelines` now needs the manage capability (administrators), like the other pipeline settings. Before, the edit capability was enough.
+* Changed: Deals moved by deleting a stage or a pipeline go through the normal move, so they get stage history and fire `rayetun_crm_deal_stage_changed` (and `rayetun_crm_deal_won` or `rayetun_crm_deal_lost` for a won or lost stage).
+* Fix: Updating a deal with a `pipeline_id` saved it without checking that the pipeline existed or that the deal's stage belonged to it. It now returns an error, and a valid change moves the deal properly.
 
 = 1.1.1 =
 * Fix: After updating to 1.1.0, leads sent from forms, `rayetun_crm_capture_lead()` and WooCommerce orders failed with "Could not create the contact." until someone opened wp-admin, because the database update only ran there. It now runs on the first request of any kind, and requests that arrive while it runs wait for it.
@@ -253,6 +266,9 @@ This plugin does not connect to any external services. All data stays in your ow
 * Clean uninstall: drops all custom tables, options, per-user meta, and granted capabilities.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Pipeline tabs, new and editable pipelines and stages, moving deals between pipelines, and dashboard totals across all pipelines. Creating a pipeline through the REST API now needs administrator rights.
 
 = 1.1.1 =
 Fixes lost leads right after updating to 1.1.0: the database update now runs on the first request, not only in wp-admin.
