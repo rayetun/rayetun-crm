@@ -128,6 +128,48 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 		}
 	}, [ pendingNew, board ] );
 
+	// While a card is dragged, holding it near the board's left or right edge
+	// scrolls the board, so a deal can reach a stage that is off screen.
+	// The closer to the edge, the faster it scrolls.
+	const boardRef = useRef( null );
+	useEffect( () => {
+		if ( ! dragId ) {
+			return undefined;
+		}
+		let x = null;
+		let y = null;
+		let frame = 0;
+		const track = ( e ) => {
+			x = e.clientX;
+			y = e.clientY;
+		};
+		const step = () => {
+			const el = boardRef.current;
+			if ( el && x !== null ) {
+				const r = el.getBoundingClientRect();
+				const zone = Math.min( 120, r.width / 4 );
+				let speed = 0;
+				if ( y >= r.top && y <= r.bottom ) {
+					if ( x < r.left + zone ) {
+						speed = -Math.min( 1, ( r.left + zone - x ) / zone );
+					} else if ( x > r.right - zone ) {
+						speed = Math.min( 1, ( x - ( r.right - zone ) ) / zone );
+					}
+				}
+				if ( speed ) {
+					el.scrollLeft += Math.round( speed * 24 );
+				}
+			}
+			frame = window.requestAnimationFrame( step );
+		};
+		document.addEventListener( 'dragover', track );
+		frame = window.requestAnimationFrame( step );
+		return () => {
+			document.removeEventListener( 'dragover', track );
+			window.cancelAnimationFrame( frame );
+		};
+	}, [ dragId ] );
+
 	const onDrop = async ( stageId ) => {
 		setDropStage( 0 );
 		const dealId = dragId;
@@ -263,7 +305,7 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 				</div>
 			</div>
 
-			<div className="rtcrm-board">
+			<div className="rtcrm-board" ref={ boardRef }>
 				{ stages.map( ( stage ) => {
 					const currency = ( stage.deals[ 0 ] && stage.deals[ 0 ].currency ) || ( analytics && analytics.currency ) || '';
 					return (
@@ -284,6 +326,7 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 						>
 							<div className="rtcrm-col__head">
 								<div className="rtcrm-col__title">
+									<span className="rtcrm-col__dot" aria-hidden="true" />
 									<span className="rtcrm-col__name" title={ stage.name }>{ stage.name }</span>
 									<span className="rtcrm-col__count" aria-hidden="true">{ stage.count }</span>
 								</div>
