@@ -47,6 +47,9 @@ final class Rayetun_CRM_Rest_Reports {
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'get_dashboard' ),
 				'permission_callback' => array( $this, 'can_view' ),
+				'args'                => array(
+					'pipeline' => array( 'type' => 'integer', 'minimum' => 0, 'sanitize_callback' => 'absint' ),
+				),
 			)
 		);
 
@@ -80,6 +83,9 @@ final class Rayetun_CRM_Rest_Reports {
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'get_pipeline_report' ),
 				'permission_callback' => array( $this, 'can_view' ),
+				'args'                => array(
+					'pipeline' => array( 'type' => 'integer', 'minimum' => 0, 'sanitize_callback' => 'absint' ),
+				),
 			)
 		);
 
@@ -114,14 +120,16 @@ final class Rayetun_CRM_Rest_Reports {
 	}
 
 	/**
-	 * GET /dashboard.
+	 * GET /dashboard?pipeline=.
 	 *
 	 * @since 1.0.0
+	 * @since 1.2.0 Accepts `pipeline` for the stage card.
 	 *
+	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response
 	 */
-	public function get_dashboard() {
-		return rest_ensure_response( Rayetun_CRM_Reports::dashboard() );
+	public function get_dashboard( WP_REST_Request $request ) {
+		return rest_ensure_response( Rayetun_CRM_Reports::dashboard( (int) $request['pipeline'] ) );
 	}
 
 	/**
@@ -149,14 +157,16 @@ final class Rayetun_CRM_Rest_Reports {
 	}
 
 	/**
-	 * GET /reports/pipeline.
+	 * GET /reports/pipeline?pipeline=.
 	 *
 	 * @since 1.0.0
+	 * @since 1.2.0 Accepts `pipeline`.
 	 *
+	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response
 	 */
-	public function get_pipeline_report() {
-		return rest_ensure_response( Rayetun_CRM_Reports::pipeline_report() );
+	public function get_pipeline_report( WP_REST_Request $request ) {
+		return rest_ensure_response( Rayetun_CRM_Reports::pipeline_report( (int) $request['pipeline'] ) );
 	}
 
 	/**

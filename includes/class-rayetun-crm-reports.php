@@ -21,13 +21,19 @@ final class Rayetun_CRM_Reports {
 	/**
 	 * Builds the dashboard payload.
 	 *
-	 * @since 1.0.0
+	 * "Open pipeline" and "Revenue this month" add up every pipeline. The
+	 * "Pipeline value by stage" card shows one pipeline.
 	 *
+	 * @since 1.0.0
+	 * @since 1.2.0 Totals across all pipelines; `$pipeline_id` for the stage card.
+	 *
+	 * @param int $pipeline_id Optional. Pipeline for the stage card. Default
+	 *                         (or when it doesn't exist) the default pipeline.
 	 * @return array
 	 */
-	public static function dashboard() {
-		$pipeline_id = Rayetun_CRM_Pipelines::default_pipeline_id();
-		$analytics   = Rayetun_CRM_Deals::analytics( $pipeline_id );
+	public static function dashboard( $pipeline_id = 0 ) {
+		$pipeline_id = self::pipeline_or_default( $pipeline_id );
+		$analytics   = Rayetun_CRM_Deals::totals();
 
 		$now       = current_time( 'mysql' );
 		$week_ago  = gmdate( 'Y-m-d H:i:s', strtotime( $now ) - ( 7 * DAY_IN_SECONDS ) );
@@ -49,12 +55,33 @@ final class Rayetun_CRM_Reports {
 			'leads_this_week'    => self::contacts_created_between( $week_ago, $now ),
 			'leads_last_week'    => self::contacts_created_between( $two_weeks, $week_ago ),
 			'open_pipeline'      => $analytics['open_value'],
+			'open_deals'         => $analytics['open_count'],
 			'revenue_this_month' => $analytics['won_this_month_value'],
+			'won_this_month'     => $analytics['won_this_month_count'],
+			'pipeline_count'     => $analytics['pipeline_count'],
 			'tasks'              => Rayetun_CRM_Tasks::counts(),
 			'hot_leads'          => $hot,
+			'pipeline_id'        => $pipeline_id,
 			'pipeline_stages'    => self::pipeline_stage_values( $pipeline_id ),
 			'recent_activity'    => Rayetun_CRM_Activities::recent( 8 ),
 		);
+	}
+
+	/**
+	 * Returns the pipeline ID if that pipeline exists, else the default's.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param int $pipeline_id Pipeline ID, or 0.
+	 * @return int
+	 */
+	private static function pipeline_or_default( $pipeline_id ) {
+		$pipeline_id = absint( $pipeline_id );
+		if ( $pipeline_id && Rayetun_CRM_Pipelines::get( $pipeline_id ) ) {
+			return $pipeline_id;
+		}
+
+		return Rayetun_CRM_Pipelines::default_pipeline_id();
 	}
 
 	/**
@@ -175,22 +202,26 @@ final class Rayetun_CRM_Reports {
 	}
 
 	/**
-	 * Pipeline conversion funnel and win/loss for the default pipeline.
+	 * Deals per stage now, and win/loss, for one pipeline.
 	 *
 	 * @since 1.0.0
+	 * @since 1.2.0 Added `$pipeline_id`.
 	 *
+	 * @param int $pipeline_id Optional. Pipeline ID. Default (or when it
+	 *                         doesn't exist) the default pipeline.
 	 * @return array
 	 */
-	public static function pipeline_report() {
-		$pipeline_id = Rayetun_CRM_Pipelines::default_pipeline_id();
+	public static function pipeline_report( $pipeline_id = 0 ) {
+		$pipeline_id = self::pipeline_or_default( $pipeline_id );
 		$stages      = self::pipeline_stage_values( $pipeline_id );
 		$analytics   = Rayetun_CRM_Deals::analytics( $pipeline_id );
 
 		return array(
-			'stages'   => $stages,
-			'won'      => $analytics['won_count'],
-			'lost'     => $analytics['lost_count'],
-			'win_rate' => $analytics['win_rate'],
+			'pipeline_id' => $pipeline_id,
+			'stages'      => $stages,
+			'won'         => $analytics['won_count'],
+			'lost'        => $analytics['lost_count'],
+			'win_rate'    => $analytics['win_rate'],
 		);
 	}
 

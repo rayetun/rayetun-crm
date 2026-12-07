@@ -69,6 +69,44 @@ final class Rayetun_CRM_Deals {
 			(int) $pipeline_id
 		) );
 
+		return self::summarize( (array) $rows );
+	}
+
+	/**
+	 * Computes the same figures as `analytics()` across all pipelines.
+	 *
+	 * Values are added up as stored; deals in different currencies are not
+	 * converted. `currency` is the first one found.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return array Analytics figures, plus `pipeline_count`.
+	 */
+	public static function totals() {
+		global $wpdb;
+
+		$rows = $wpdb->get_results( $wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			'SELECT d.value, d.currency, d.created, d.updated, s.is_won, s.is_lost FROM %i d INNER JOIN %i s ON s.id = d.stage_id',
+			Rayetun_CRM_DB::table( 'deals' ),
+			Rayetun_CRM_DB::table( 'stages' )
+		) );
+
+		$totals                   = self::summarize( (array) $rows );
+		$totals['pipeline_count'] = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Rayetun_CRM_DB::table( 'pipelines' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		return $totals;
+	}
+
+	/**
+	 * Turns deal rows (value, currency, dates, stage flags) into the
+	 * analytics figures.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param object[] $rows Rows with value, currency, created, updated, is_won, is_lost.
+	 * @return array Analytics figures.
+	 */
+	private static function summarize( array $rows ) {
 		$open_count      = 0;
 		$open_value      = 0.0;
 		$won_count       = 0;
@@ -81,7 +119,7 @@ final class Rayetun_CRM_Deals {
 
 		$month_start = strtotime( gmdate( 'Y-m-01 00:00:00' ) );
 
-		foreach ( (array) $rows as $r ) {
+		foreach ( $rows as $r ) {
 			if ( '' === $currency && '' !== $r->currency ) {
 				$currency = $r->currency;
 			}
@@ -207,6 +245,19 @@ final class Rayetun_CRM_Deals {
 			self::set_contacts( $id, $data['contact_ids'] );
 		}
 
+		/**
+		 * Fires after a deal is created and its contacts are linked.
+		 *
+		 * Fires for every new deal: the board and the REST API, lead capture
+		 * with a pipeline, WooCommerce orders and CSV import.
+		 *
+		 * @since 1.2.0
+		 *
+		 * @param int   $id   New deal ID.
+		 * @param array $deal The deal, as `Rayetun_CRM_Deals::get()` returns it.
+		 */
+		do_action( 'rayetun_crm_deal_created', $id, self::get( $id ) );
+
 		return $id;
 	}
 
@@ -239,6 +290,25 @@ final class Rayetun_CRM_Deals {
 			}
 		}
 
+		// Another pipeline: the stage must belong to it (default: its first
+		// open stage). The move itself happens after the other fields are
+		// saved, through move_to_pipeline().
+		$to_pipeline = 0;
+		$to_stage    = 0;
+		if ( isset( $update['pipeline_id'] ) && (int) $update['pipeline_id'] !== (int) $current['pipeline_id'] ) {
+			$to_pipeline = (int) $update['pipeline_id'];
+			if ( ! Rayetun_CRM_Pipelines::get( $to_pipeline ) ) {
+				return new WP_Error( 'rayetun_crm_pipeline_not_found', __( 'Pipeline not found.', 'rayetun-crm' ), array( 'status' => 400 ) );
+			}
+			$to_stage = isset( $update['stage_id'] ) ? (int) $update['stage_id'] : 0;
+			if ( $to_stage && ! Rayetun_CRM_Pipelines::stage_in_pipeline( $to_stage, $to_pipeline ) ) {
+				return new WP_Error( 'rayetun_crm_bad_stage', __( 'That stage is not in the chosen pipeline.', 'rayetun-crm' ), array( 'status' => 400 ) );
+			}
+			unset( $update['pipeline_id'], $update['stage_id'] );
+		} else {
+			unset( $update['pipeline_id'] );
+		}
+
 		// A stage change via update also resets the stage timer.
 		$moved = false;
 		if ( isset( $update['stage_id'] ) ) {
@@ -267,6 +337,10 @@ final class Rayetun_CRM_Deals {
 		// Changing the stage in the edit form is a move like a drag on the board.
 		if ( $moved ) {
 			self::stage_changed( $id, (int) $update['stage_id'], (int) $current['stage_id'], $update['stage_since'] );
+		}
+
+		if ( $to_pipeline ) {
+			return self::move_to_pipeline( $id, $to_pipeline, $to_stage );
 		}
 
 		return true;
@@ -308,6 +382,77 @@ final class Rayetun_CRM_Deals {
 			array( 'id' => (int) $id ),
 			array( '%d', '%s', '%s' ),
 			array( '%d' )
+		);
+
+		self::stage_changed( (int) $id, $stage_id, (int) $deal['stage_id'], $now );
+
+		return true;
+	}
+
+	/**
+	 * Moves a deal to another pipeline.
+	 *
+	 * Logs a `deal_pipeline` entry on the deal's timeline ("Moved from A to
+	 * B"), records the stage change in its history, and fires
+	 * `rayetun_crm_deal_stage_changed` (and `_won` / `_lost` when the new
+	 * stage is one) with the new stage.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param int $id          Deal ID.
+	 * @param int $pipeline_id Target pipeline ID.
+	 * @param int $stage_id    Stage in the target pipeline. Default 0: its
+	 *                         first open stage.
+	 * @return true|WP_Error
+	 */
+	public static function move_to_pipeline( $id, $pipeline_id, $stage_id = 0 ) {
+		global $wpdb;
+
+		$deal = self::get( $id );
+		if ( ! $deal ) {
+			return new WP_Error( 'rayetun_crm_deal_not_found', __( 'Deal not found.', 'rayetun-crm' ), array( 'status' => 404 ) );
+		}
+
+		$pipeline_id = (int) $pipeline_id;
+		$target      = Rayetun_CRM_Pipelines::get( $pipeline_id );
+		if ( ! $target ) {
+			return new WP_Error( 'rayetun_crm_pipeline_not_found', __( 'Pipeline not found.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		$stage_id = (int) $stage_id;
+		if ( ! $stage_id ) {
+			$stage_id = Rayetun_CRM_Pipelines::matching_stage( array(), $target['stages'] );
+		}
+		if ( ! Rayetun_CRM_Pipelines::stage_in_pipeline( $stage_id, $pipeline_id ) ) {
+			return new WP_Error( 'rayetun_crm_bad_stage', __( 'That stage is not in the chosen pipeline.', 'rayetun-crm' ), array( 'status' => 400 ) );
+		}
+
+		if ( $pipeline_id === (int) $deal['pipeline_id'] ) {
+			return self::move( $id, $stage_id );
+		}
+
+		$now  = current_time( 'mysql' );
+		$from = Rayetun_CRM_Pipelines::get( (int) $deal['pipeline_id'] );
+
+		$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			Rayetun_CRM_DB::table( 'deals' ),
+			array( 'pipeline_id' => $pipeline_id, 'stage_id' => $stage_id, 'stage_since' => $now, 'updated' => $now ),
+			array( 'id' => (int) $id ),
+			array( '%d', '%d', '%s', '%s' ),
+			array( '%d' )
+		);
+
+		Rayetun_CRM_Activities::log(
+			0,
+			'deal_pipeline',
+			array(
+				'from_pipeline' => (int) $deal['pipeline_id'],
+				'to_pipeline'   => $pipeline_id,
+				'from_name'     => $from ? $from['name'] : '',
+				'to_name'       => $target['name'],
+			),
+			(int) $id,
+			$now
 		);
 
 		self::stage_changed( (int) $id, $stage_id, (int) $deal['stage_id'], $now );

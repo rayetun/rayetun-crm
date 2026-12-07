@@ -6,9 +6,14 @@ import { __, sprintf, _n } from '@wordpress/i18n';
 import { request } from '../lib/api';
 import { CHANNELS, DIRECTIONS } from './timeline';
 import { BarList } from '../lib/charts';
+import { rememberedPipeline, rememberPipeline } from '../lib/pipeline-memory';
+import PipelinePicker from './pipeline-picker';
 
 function money( value, currency ) {
-	return `${ currency || '' }${ Number( value || 0 ).toLocaleString( undefined, { maximumFractionDigits: 0 } ) }`;
+	const c = currency || '';
+	const n = Number( value || 0 ).toLocaleString( undefined, { maximumFractionDigits: 0 } );
+	// A code such as "USD" reads better with a space; a symbol such as "$" without.
+	return /^[A-Za-z]{2,}$/.test( c ) ? `${ c } ${ n }` : `${ c }${ n }`;
 }
 
 function activityText( a ) {
@@ -63,6 +68,9 @@ const ICON = {
 export default function Dashboard( { onNavigate, canEdit, modules = {} } ) {
 	const [ data, setData ] = useState( null );
 	const [ error, setError ] = useState( null );
+	// Pipeline for the "value by stage" card: the one last opened. The server
+	// falls back to the default pipeline if it no longer exists.
+	const [ stagePipeline, setStagePipeline ] = useState( rememberedPipeline );
 
 	const quickLinks = [
 		canEdit && { key: 'contact', label: __( 'Add contact', 'rayetun-crm' ), icon: ICON.contact, go: () => onNavigate( 'contacts', 'new' ) },
@@ -72,10 +80,24 @@ export default function Dashboard( { onNavigate, canEdit, modules = {} } ) {
 	].filter( Boolean );
 
 	useEffect( () => {
-		request( 'dashboard', 'GET' )
+		request( stagePipeline ? `dashboard?pipeline=${ stagePipeline }` : 'dashboard', 'GET' )
 			.then( setData )
 			.catch( ( err ) => setError( err.message || __( 'Failed to load the dashboard.', 'rayetun-crm' ) ) );
-	}, [] );
+	}, [ stagePipeline ] );
+
+	const pickStagePipeline = ( id ) => {
+		rememberPipeline( id );
+		setStagePipeline( id );
+	};
+
+	// "across 3 pipelines" under the totals, when there is more than one.
+	const across = ( fallback ) => ( data.pipeline_count > 1
+		? sprintf(
+			/* translators: %d: number of pipelines. */
+			_n( 'across %d pipeline', 'across %d pipelines', data.pipeline_count, 'rayetun-crm' ),
+			data.pipeline_count
+		)
+		: fallback );
 
 	if ( error ) {
 		return <div className="rtcrm-card rtcrm-card--error">{ error }</div>;
@@ -104,12 +126,12 @@ export default function Dashboard( { onNavigate, canEdit, modules = {} } ) {
 				<div className="rtcrm-stat">
 					<span className="rtcrm-stat__label">{ __( 'Open pipeline', 'rayetun-crm' ) }</span>
 					<span className="rtcrm-stat__value">{ money( data.open_pipeline, data.currency ) }</span>
-					<span className="rtcrm-stat__sub">{ __( 'in active deals', 'rayetun-crm' ) }</span>
+					<span className="rtcrm-stat__sub">{ across( __( 'in active deals', 'rayetun-crm' ) ) }</span>
 				</div>
 				<div className="rtcrm-stat">
 					<span className="rtcrm-stat__label">{ __( 'Revenue this month', 'rayetun-crm' ) }</span>
 					<span className="rtcrm-stat__value">{ money( data.revenue_this_month, data.currency ) }</span>
-					<span className="rtcrm-stat__sub">{ __( 'from won deals', 'rayetun-crm' ) }</span>
+					<span className="rtcrm-stat__sub">{ across( __( 'from won deals', 'rayetun-crm' ) ) }</span>
 				</div>
 				<div className="rtcrm-stat">
 					<span className="rtcrm-stat__label">{ __( 'Tasks due today', 'rayetun-crm' ) }</span>
@@ -157,7 +179,11 @@ export default function Dashboard( { onNavigate, canEdit, modules = {} } ) {
 				</div>
 
 				<div className="rtcrm-card">
-					<h3 className="rtcrm-card__h">{ __( 'Pipeline value by stage', 'rayetun-crm' ) }</h3>
+					<div className="rtcrm-report__head">
+						<h3 className="rtcrm-card__h">{ __( 'Pipeline value by stage', 'rayetun-crm' ) }</h3>
+						<div className="rtcrm-spacer" />
+						{ modules.pipeline && <PipelinePicker value={ data.pipeline_id } onChange={ pickStagePipeline } /> }
+					</div>
 					<BarList rows={ data.pipeline_stages.map( ( s ) => ( { name: s.name, color: s.color, value: s.value, display: money( s.value, data.currency ) } ) ) } />
 				</div>
 			</div>
