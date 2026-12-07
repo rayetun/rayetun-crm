@@ -14,7 +14,9 @@ import PipelineSettings from './pipeline-settings';
 function money( value, currency ) {
 	const n = Number( value || 0 );
 	const formatted = n.toLocaleString( undefined, { maximumFractionDigits: 0 } );
-	return `${ currency || '' }${ formatted }`;
+	const c = currency || '';
+	// A code such as "USD" reads better with a space; a symbol such as "$" without.
+	return /^[A-Za-z]{2,}$/.test( c ) ? `${ c } ${ formatted }` : `${ c }${ formatted }`;
 }
 
 // Turns a REST error into a readable message. A missing route means the
@@ -188,144 +190,191 @@ export default function Pipeline( { canEdit, canManage = false, intent, onIntent
 	// Inside the tab panel: "+ Add deal" adds to the pipeline on screen.
 	const boardContent = (
 		<>
-			<div className="rtcrm-toolbar">
-				{ ! hasTabs && <strong className="rtcrm-pipeline__name">{ board && board.name }</strong> }
-				{ ! hasTabs && newButton }
-				<div className="rtcrm-spacer" />
-				{ canManage && board && (
-					<button type="button" className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setEditing( true ) }>
-						{ __( 'Edit pipeline', 'rayetun-crm' ) }
-					</button>
-				) }
-				{ canEdit && (
-					<button
-						className="rtcrm-btn rtcrm-btn--primary"
-						onClick={ () => setPanel( { deal: null, stageId: stages[ 0 ] ? stages[ 0 ].id : 0 } ) }
-					>
-						{ __( '+ Add deal', 'rayetun-crm' ) }
-					</button>
-				) }
-			</div>
-
-			{ error && <div className="rtcrm-inline-error" role="alert">{ error }</div> }
-
-			{ analytics && (
-				<div className="rtcrm-stats">
-					<div className="rtcrm-stat">
-						<span className="rtcrm-stat__label">{ __( 'Open pipeline', 'rayetun-crm' ) }</span>
-						<span className="rtcrm-stat__value">{ money( analytics.open_value, analytics.currency ) }</span>
-						<span className="rtcrm-stat__sub">{ sprintf(
-							/* translators: %d: number of open deals. */
-							_n( '%d open deal', '%d open deals', analytics.open_count, 'rayetun-crm' ),
-							analytics.open_count
-						) }</span>
-					</div>
-					<div className="rtcrm-stat">
-						<span className="rtcrm-stat__label">{ __( 'Win rate', 'rayetun-crm' ) }</span>
-						<span className="rtcrm-stat__value">{ analytics.win_rate }%</span>
-						<span className="rtcrm-stat__sub">{ sprintf(
-							/* translators: 1: number won, 2: number lost. */
-							__( '%1$d won · %2$d lost', 'rayetun-crm' ),
-							analytics.won_count,
-							analytics.lost_count
-						) }</span>
-					</div>
-					<div className="rtcrm-stat">
-						<span className="rtcrm-stat__label">{ __( 'Avg. days to close', 'rayetun-crm' ) }</span>
-						<span className="rtcrm-stat__value">{ analytics.avg_days_to_close }</span>
-						<span className="rtcrm-stat__sub">{ __( 'won deals', 'rayetun-crm' ) }</span>
-					</div>
-					<div className="rtcrm-stat">
-						<span className="rtcrm-stat__label">{ __( 'Won this month', 'rayetun-crm' ) }</span>
-						<span className="rtcrm-stat__value">{ money( analytics.won_this_month_value, analytics.currency ) }</span>
-						<span className="rtcrm-stat__sub">{ sprintf(
-							/* translators: %d: number of deals. */
-							_n( '%d deal', '%d deals', analytics.won_this_month_count, 'rayetun-crm' ),
-							analytics.won_this_month_count
-						) }</span>
-					</div>
+			{ ! hasTabs && (
+				<div className="rtcrm-toolbar">
+					<strong className="rtcrm-pipeline__name">{ board && board.name }</strong>
+					{ newButton }
 				</div>
 			) }
 
-			{ canEdit && (
-				<p className="rtcrm-draghint">{ __( 'Tip: drag a card to move it between stages — or press Enter on a card to open it and change its stage.', 'rayetun-crm' ) }</p>
-			) }
+			{ error && <div className="rtcrm-inline-error" role="alert">{ error }</div> }
+
+			{ /* One strip: the pipeline's figures on the left, its actions on the right. */ }
+			<div className="rtcrm-pbar">
+				{ analytics && (
+					<dl className="rtcrm-pstats">
+						<div className="rtcrm-pstat">
+							<dt>{ __( 'Open pipeline', 'rayetun-crm' ) }</dt>
+							<dd>
+								<span className="rtcrm-pstat__value">{ money( analytics.open_value, analytics.currency ) }</span>
+								<span className="rtcrm-pstat__sub">{ sprintf(
+									/* translators: %d: number of open deals. */
+									_n( '%d open deal', '%d open deals', analytics.open_count, 'rayetun-crm' ),
+									analytics.open_count
+								) }</span>
+							</dd>
+						</div>
+						<div className="rtcrm-pstat">
+							<dt>{ __( 'Win rate', 'rayetun-crm' ) }</dt>
+							<dd>
+								<span className="rtcrm-pstat__value">{ analytics.win_rate }%</span>
+								<span className="rtcrm-pstat__sub">{ sprintf(
+									/* translators: 1: number won, 2: number lost. */
+									__( '%1$d won · %2$d lost', 'rayetun-crm' ),
+									analytics.won_count,
+									analytics.lost_count
+								) }</span>
+							</dd>
+						</div>
+						<div className="rtcrm-pstat">
+							<dt>{ __( 'Avg. days to close', 'rayetun-crm' ) }</dt>
+							<dd>
+								<span className="rtcrm-pstat__value">{ analytics.avg_days_to_close }</span>
+								<span className="rtcrm-pstat__sub">{ __( 'won deals', 'rayetun-crm' ) }</span>
+							</dd>
+						</div>
+						<div className="rtcrm-pstat">
+							<dt>{ __( 'Won this month', 'rayetun-crm' ) }</dt>
+							<dd>
+								<span className="rtcrm-pstat__value">{ money( analytics.won_this_month_value, analytics.currency ) }</span>
+								<span className="rtcrm-pstat__sub">{ sprintf(
+									/* translators: %d: number of deals. */
+									_n( '%d deal', '%d deals', analytics.won_this_month_count, 'rayetun-crm' ),
+									analytics.won_this_month_count
+								) }</span>
+							</dd>
+						</div>
+					</dl>
+				) }
+				<div className="rtcrm-pbar__actions">
+					{ canManage && board && (
+						<button type="button" className="rtcrm-btn rtcrm-btn--ghost" onClick={ () => setEditing( true ) }>
+							{ __( 'Edit pipeline', 'rayetun-crm' ) }
+						</button>
+					) }
+					{ canEdit && (
+						<button
+							className="rtcrm-btn rtcrm-btn--primary"
+							onClick={ () => setPanel( { deal: null, stageId: stages[ 0 ] ? stages[ 0 ].id : 0 } ) }
+						>
+							{ __( '+ Add deal', 'rayetun-crm' ) }
+						</button>
+					) }
+				</div>
+			</div>
 
 			<div className="rtcrm-board">
-				{ stages.map( ( stage ) => (
-					<div
-						key={ stage.id }
-						className={ 'rtcrm-col' + ( dropStage === stage.id ? ' is-dropping' : '' ) }
-						role="group"
-						aria-label={ sprintf(
-							/* translators: 1: stage name, 2: number of deals. */
-							_n( '%1$s, %2$d deal', '%1$s, %2$d deals', stage.count, 'rayetun-crm' ),
-							stage.name,
-							stage.count
-						) }
-						onDragOver={ ( e ) => { e.preventDefault(); if ( dropStage !== stage.id ) { setDropStage( stage.id ); } } }
-						onDragLeave={ () => setDropStage( ( s ) => ( s === stage.id ? 0 : s ) ) }
-						onDrop={ () => onDrop( stage.id ) }
-					>
-						<div className="rtcrm-col__head">
-							<span className="rtcrm-col__dot" style={ { '--dot': stage.color } } />
-							<span className="rtcrm-col__name">{ stage.name }</span>
-							<span className="rtcrm-col__count">{ stage.count }</span>
-						</div>
-						<div className="rtcrm-col__total">{ money( stage.total, stage.deals[ 0 ] ? stage.deals[ 0 ].currency : '' ) }</div>
-
-						<div className="rtcrm-col__cards">
-							{ stage.deals.map( ( deal ) => (
-								<div
-									key={ deal.id }
-									className={ 'rtcrm-deal' + ( dragId === deal.id ? ' is-dragging' : '' ) }
-									role="button"
-									tabIndex={ 0 }
-									aria-label={ sprintf(
-										/* translators: 1: deal title, 2: deal value. */
-										__( '%1$s, %2$s. Press Enter to open and change its stage.', 'rayetun-crm' ),
-										deal.title,
-										money( deal.value, deal.currency )
-									) }
-									draggable={ canEdit }
-									onDragStart={ () => setDragId( deal.id ) }
-									onDragEnd={ () => { setDragId( 0 ); setDropStage( 0 ); } }
-									onClick={ () => setPanel( { deal, stageId: deal.stage_id } ) }
-									onKeyDown={ ( e ) => {
-										if ( e.key === 'Enter' || e.key === ' ' ) {
-											e.preventDefault();
-											setPanel( { deal, stageId: deal.stage_id } );
-										}
-									} }
-								>
-									<div className="rtcrm-deal__top">
-										{ canEdit && <span className="rtcrm-deal__grip" aria-hidden="true">⠿</span> }
-										{ deal.probability > 0 && (
-											<span className="rtcrm-deal__prob">{ deal.probability }%</span>
-										) }
-									</div>
-									<div className="rtcrm-deal__title">{ deal.title }</div>
-									<div className="rtcrm-deal__value">{ money( deal.value, deal.currency ) }</div>
-									<div className="rtcrm-deal__meta">
-										{ deal.contacts[ 0 ] && <span className="rtcrm-deal__contact">{ deal.contacts[ 0 ].name }</span> }
-										<span className="rtcrm-deal__days">
-											{ sprintf(
-												/* translators: %d: number of days. */
-												_n( '%d day in stage', '%d days in stage', deal.days_in_stage, 'rayetun-crm' ),
-												deal.days_in_stage
-											) }
-										</span>
-									</div>
-								</div>
-							) ) }
-
-							{ stage.deals.length === 0 && (
-								<div className="rtcrm-col__empty">{ __( 'No deals', 'rayetun-crm' ) }</div>
+				{ stages.map( ( stage ) => {
+					const currency = ( stage.deals[ 0 ] && stage.deals[ 0 ].currency ) || ( analytics && analytics.currency ) || '';
+					return (
+						<div
+							key={ stage.id }
+							className={ 'rtcrm-col' + ( dropStage === stage.id ? ' is-dropping' : '' ) }
+							style={ { '--dot': stage.color } }
+							role="group"
+							aria-label={ sprintf(
+								/* translators: 1: stage name, 2: number of deals. */
+								_n( '%1$s, %2$d deal', '%1$s, %2$d deals', stage.count, 'rayetun-crm' ),
+								stage.name,
+								stage.count
 							) }
+							onDragOver={ ( e ) => { e.preventDefault(); if ( dropStage !== stage.id ) { setDropStage( stage.id ); } } }
+							onDragLeave={ () => setDropStage( ( s ) => ( s === stage.id ? 0 : s ) ) }
+							onDrop={ () => onDrop( stage.id ) }
+						>
+							<div className="rtcrm-col__head">
+								<div className="rtcrm-col__title">
+									<span className="rtcrm-col__name" title={ stage.name }>{ stage.name }</span>
+									<span className="rtcrm-col__count" aria-hidden="true">{ stage.count }</span>
+								</div>
+								<div className="rtcrm-col__sub">
+									<span className="rtcrm-col__total">{ money( stage.total, currency ) }</span>
+									{ canEdit && (
+										<button
+											type="button"
+											className="rtcrm-col__add"
+											onClick={ () => setPanel( { deal: null, stageId: stage.id } ) }
+											aria-label={ sprintf(
+												/* translators: %s: stage name. */
+												__( 'Add a deal to %s', 'rayetun-crm' ),
+												stage.name
+											) }
+											title={ __( 'Add deal', 'rayetun-crm' ) }
+										>
+											<span aria-hidden="true">+</span>
+										</button>
+									) }
+								</div>
+							</div>
+
+							<div className="rtcrm-col__cards">
+								{ stage.deals.map( ( deal ) => {
+									const hasValue = Number( deal.value ) > 0;
+									const days = sprintf(
+										/* translators: %d: number of days. */
+										_n( '%d day', '%d days', deal.days_in_stage, 'rayetun-crm' ),
+										deal.days_in_stage
+									);
+									const daysFull = sprintf(
+										/* translators: %d: number of days. */
+										_n( '%d day in stage', '%d days in stage', deal.days_in_stage, 'rayetun-crm' ),
+										deal.days_in_stage
+									);
+									return (
+										<div
+											key={ deal.id }
+											className={ 'rtcrm-deal' + ( dragId === deal.id ? ' is-dragging' : '' ) }
+											role="button"
+											tabIndex={ 0 }
+											aria-label={ sprintf(
+												/* translators: 1: deal title, 2: deal value, 3: time in stage, e.g. "4 days in stage". */
+												__( '%1$s, %2$s, %3$s. Press Enter to open and change its stage.', 'rayetun-crm' ),
+												deal.title,
+												hasValue ? money( deal.value, deal.currency ) : __( 'no value', 'rayetun-crm' ),
+												daysFull
+											) }
+											draggable={ canEdit }
+											onDragStart={ () => setDragId( deal.id ) }
+											onDragEnd={ () => { setDragId( 0 ); setDropStage( 0 ); } }
+											onClick={ () => setPanel( { deal, stageId: deal.stage_id } ) }
+											onKeyDown={ ( e ) => {
+												if ( e.key === 'Enter' || e.key === ' ' ) {
+													e.preventDefault();
+													setPanel( { deal, stageId: deal.stage_id } );
+												}
+											} }
+										>
+											<div className="rtcrm-deal__head">
+												<span className="rtcrm-deal__title">{ deal.title }</span>
+												{ deal.probability > 0 && (
+													<span className="rtcrm-deal__prob">{ deal.probability }%</span>
+												) }
+											</div>
+											{ deal.contacts[ 0 ] && (
+												<div className="rtcrm-deal__contact">{ deal.contacts[ 0 ].name }</div>
+											) }
+											<div className="rtcrm-deal__foot">
+												<span className={ 'rtcrm-deal__value' + ( hasValue ? '' : ' is-empty' ) }>
+													{ hasValue ? money( deal.value, deal.currency ) : __( 'No value', 'rayetun-crm' ) }
+												</span>
+												<span className="rtcrm-deal__days" title={ daysFull }>{ days }</span>
+											</div>
+										</div>
+									);
+								} ) }
+
+								{ stage.deals.length === 0 && (
+									<div className="rtcrm-col__empty">{ canEdit ? __( 'Drop a deal here', 'rayetun-crm' ) : __( 'No deals', 'rayetun-crm' ) }</div>
+								) }
+							</div>
 						</div>
-					</div>
-				) ) }
+					);
+				} ) }
 			</div>
+
+			{ canEdit && (
+				<p className="rtcrm-draghint">{ __( 'Drag a card to another stage, or press Enter on a card to open it and change its stage. Scroll sideways to see every stage.', 'rayetun-crm' ) }</p>
+			) }
 		</>
 	);
 

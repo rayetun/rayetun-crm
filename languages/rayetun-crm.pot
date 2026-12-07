@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-06T18:32:11+00:00\n"
+"POT-Creation-Date: 2026-12-07T01:35:35+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rayetun-crm\n"
@@ -647,6 +647,7 @@ msgid "No contact"
 msgstr ""
 
 #: includes/class-rayetun-crm-reports.php:494
+#: src/views/pipeline.js:358
 msgid "No value"
 msgstr ""
 
@@ -823,10 +824,10 @@ msgstr ""
 #: src/app.js:142
 #: src/views/contact-panel.js:877
 #: src/views/contacts.js:397
-#: src/views/dashboard.js:103
+#: src/views/dashboard.js:106
 #: src/views/funnel-report.js:155
 #: src/views/modules.js:81
-#: src/views/pipeline.js:168
+#: src/views/pipeline.js:170
 #: src/views/reports.js:74
 #: src/views/reports.js:84
 #: src/views/reports.js:107
@@ -907,7 +908,7 @@ msgstr[1] ""
 #. translators: %d: number of deals.
 #: src/views/contact-panel.js:136
 #: src/views/pipeline-settings.js:315
-#: src/views/pipeline.js:243
+#: src/views/pipeline.js:242
 #, js-format
 msgid "%d deal"
 msgid_plural "%d deals"
@@ -1005,7 +1006,7 @@ msgid "Details"
 msgstr ""
 
 #: src/views/contact-panel.js:504
-#: src/views/dashboard.js:38
+#: src/views/dashboard.js:41
 #: src/views/deal-panel.js:232
 msgid "Activity"
 msgstr ""
@@ -1238,7 +1239,7 @@ msgid "Add note"
 msgstr ""
 
 #: src/views/contact-panel.js:880
-#: src/views/dashboard.js:190
+#: src/views/dashboard.js:193
 msgid "No activity yet."
 msgstr ""
 
@@ -1421,130 +1422,131 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: src/views/dashboard.js:18
+#: src/views/dashboard.js:21
 msgid "Note added"
 msgstr ""
 
-#: src/views/dashboard.js:21
+#: src/views/dashboard.js:24
 msgid "Status changed"
 msgstr ""
 
-#: src/views/dashboard.js:24
+#: src/views/dashboard.js:27
 #: src/views/timeline.js:50
 msgid "Contact created"
 msgstr ""
 
-#: src/views/dashboard.js:27
+#: src/views/dashboard.js:30
 msgid "Form submitted"
 msgstr ""
 
-#: src/views/dashboard.js:30
+#: src/views/dashboard.js:33
 msgid "Email sent"
 msgstr ""
 
 #. translators: 1: channel, e.g. "LinkedIn", 2: direction, e.g. "Received".
-#: src/views/dashboard.js:37
+#: src/views/dashboard.js:40
 #, js-format
 msgid "%1$s · %2$s"
 msgstr ""
 
-#: src/views/dashboard.js:43
+#: src/views/dashboard.js:46
 msgid "Contacts merged"
 msgstr ""
 
-#: src/views/dashboard.js:46
+#: src/views/dashboard.js:49
 msgid "Order placed"
 msgstr ""
 
-#: src/views/dashboard.js:73
+#: src/views/dashboard.js:76
 msgid "Add contact"
 msgstr ""
 
-#: src/views/dashboard.js:74
+#: src/views/dashboard.js:77
+#: src/views/pipeline.js:302
 msgid "Add deal"
 msgstr ""
 
-#: src/views/dashboard.js:75
+#: src/views/dashboard.js:78
 msgid "View reports"
 msgstr ""
 
-#: src/views/dashboard.js:76
+#: src/views/dashboard.js:79
 #: src/views/email-templates.js:58
 msgid "Email templates"
 msgstr ""
 
-#: src/views/dashboard.js:82
+#: src/views/dashboard.js:85
 msgid "Failed to load the dashboard."
 msgstr ""
 
 #. translators: %d: number of pipelines.
-#: src/views/dashboard.js:94
+#: src/views/dashboard.js:97
 #, js-format
 msgid "across %d pipeline"
 msgid_plural "across %d pipelines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/dashboard.js:112
+#: src/views/dashboard.js:115
 msgid "Leads this week"
 msgstr ""
 
 #. translators: %d: change vs last week.
-#: src/views/dashboard.js:118
+#: src/views/dashboard.js:121
 #, js-format
 msgid "%d vs last week"
 msgstr ""
 
-#: src/views/dashboard.js:124
-#: src/views/pipeline.js:215
+#: src/views/dashboard.js:127
+#: src/views/pipeline.js:207
 msgid "Open pipeline"
 msgstr ""
 
-#: src/views/dashboard.js:126
+#: src/views/dashboard.js:129
 msgid "in active deals"
 msgstr ""
 
-#: src/views/dashboard.js:129
+#: src/views/dashboard.js:132
 msgid "Revenue this month"
 msgstr ""
 
-#: src/views/dashboard.js:131
+#: src/views/dashboard.js:134
 msgid "from won deals"
 msgstr ""
 
-#: src/views/dashboard.js:134
+#: src/views/dashboard.js:137
 msgid "Tasks due today"
 msgstr ""
 
 #. translators: %d: overdue tasks.
-#: src/views/dashboard.js:140
+#: src/views/dashboard.js:143
 #, js-format
 msgid "%d overdue"
 msgid_plural "%d overdue"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/dashboard.js:143
+#: src/views/dashboard.js:146
 msgid "nothing overdue"
 msgstr ""
 
-#: src/views/dashboard.js:150
+#: src/views/dashboard.js:153
 msgid "Quick actions"
 msgstr ""
 
-#: src/views/dashboard.js:165
+#: src/views/dashboard.js:168
 msgid "Today's hot leads"
 msgstr ""
 
-#: src/views/dashboard.js:166
+#: src/views/dashboard.js:169
 msgid "No leads yet."
 msgstr ""
 
-#: src/views/dashboard.js:180
+#: src/views/dashboard.js:183
 msgid "Pipeline value by stage"
 msgstr ""
 
-#: src/views/dashboard.js:189
+#: src/views/dashboard.js:192
 msgid "Recent activity"
 msgstr ""
 
@@ -2318,7 +2320,7 @@ msgid "Stage %s removed. It is deleted when you save."
 msgstr ""
 
 #: src/views/pipeline-settings.js:231
-#: src/views/pipeline.js:197
+#: src/views/pipeline.js:252
 msgid "Edit pipeline"
 msgstr ""
 
@@ -2499,91 +2501,113 @@ msgstr ""
 
 #. translators: %d: number of open deals.
 #: src/views/pipeline-tabs.js:103
-#: src/views/pipeline.js:219
+#: src/views/pipeline.js:212
 #, js-format
 msgid "%d open deal"
 msgid_plural "%d open deals"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/pipeline.js:25
+#: src/views/pipeline.js:27
 msgid "The Sales pipeline module is turned off. Enable it under Settings → Modules, then reload this page."
 msgstr ""
 
-#: src/views/pipeline.js:62
+#: src/views/pipeline.js:64
 msgid "Failed to load the pipeline."
 msgstr ""
 
-#: src/views/pipeline.js:85
+#: src/views/pipeline.js:87
 msgid "No pipeline found."
 msgstr ""
 
-#: src/views/pipeline.js:93
+#: src/views/pipeline.js:95
 msgid "Failed to load pipelines."
 msgstr ""
 
-#: src/views/pipeline.js:141
+#: src/views/pipeline.js:143
 msgid "Could not move the deal."
 msgstr ""
 
-#: src/views/pipeline.js:184
+#: src/views/pipeline.js:186
 msgid "+ New pipeline"
 msgstr ""
 
-#: src/views/pipeline.js:205
-msgid "+ Add deal"
-msgstr ""
-
-#: src/views/pipeline.js:224
+#: src/views/pipeline.js:218
 msgid "Win rate"
 msgstr ""
 
 #. translators: 1: number won, 2: number lost.
-#: src/views/pipeline.js:228
+#: src/views/pipeline.js:223
 #, js-format
 msgid "%1$d won · %2$d lost"
 msgstr ""
 
-#: src/views/pipeline.js:234
+#: src/views/pipeline.js:230
 msgid "Avg. days to close"
 msgstr ""
 
-#: src/views/pipeline.js:236
+#: src/views/pipeline.js:233
 msgid "won deals"
 msgstr ""
 
-#: src/views/pipeline.js:239
+#: src/views/pipeline.js:237
 msgid "Won this month"
 msgstr ""
 
-#: src/views/pipeline.js:251
-msgid "Tip: drag a card to move it between stages — or press Enter on a card to open it and change its stage."
+#: src/views/pipeline.js:260
+msgid "+ Add deal"
 msgstr ""
 
 #. translators: 1: stage name, 2: number of deals.
-#: src/views/pipeline.js:262
+#: src/views/pipeline.js:277
 #, js-format
 msgid "%1$s, %2$d deal"
 msgid_plural "%1$s, %2$d deals"
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: 1: deal title, 2: deal value.
-#: src/views/pipeline.js:286
+#. translators: %s: stage name.
+#: src/views/pipeline.js:299
 #, js-format
-msgid "%1$s, %2$s. Press Enter to open and change its stage."
+msgid "Add a deal to %s"
 msgstr ""
 
 #. translators: %d: number of days.
-#: src/views/pipeline.js:314
+#: src/views/pipeline.js:315
+#, js-format
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of days.
+#: src/views/pipeline.js:320
 #, js-format
 msgid "%d day in stage"
 msgid_plural "%d days in stage"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/views/pipeline.js:323
+#. translators: 1: deal title, 2: deal value, 3: time in stage, e.g. "4 days in stage".
+#: src/views/pipeline.js:331
+#, js-format
+msgid "%1$s, %2$s, %3$s. Press Enter to open and change its stage."
+msgstr ""
+
+#: src/views/pipeline.js:333
+msgid "no value"
+msgstr ""
+
+#: src/views/pipeline.js:367
+msgid "Drop a deal here"
+msgstr ""
+
+#: src/views/pipeline.js:367
 msgid "No deals"
+msgstr ""
+
+#: src/views/pipeline.js:376
+msgid "Drag a card to another stage, or press Enter on a card to open it and change its stage. Scroll sideways to see every stage."
 msgstr ""
 
 #: src/views/reports.js:41

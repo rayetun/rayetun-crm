@@ -10,7 +10,10 @@ import { rememberedPipeline, rememberPipeline } from '../lib/pipeline-memory';
 import PipelinePicker from './pipeline-picker';
 
 function money( value, currency ) {
-	return `${ currency || '' }${ Number( value || 0 ).toLocaleString( undefined, { maximumFractionDigits: 0 } ) }`;
+	const c = currency || '';
+	const n = Number( value || 0 ).toLocaleString( undefined, { maximumFractionDigits: 0 } );
+	// A code such as "USD" reads better with a space; a symbol such as "$" without.
+	return /^[A-Za-z]{2,}$/.test( c ) ? `${ c } ${ n }` : `${ c }${ n }`;
 }
 
 function activityText( a ) {
